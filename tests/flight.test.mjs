@@ -21,7 +21,9 @@ test('7-inch Betaflight SITL arms, hovers, tips forward and respects governor',a
   p[13]=1
   for(let i=0;i<500;i++){
     f.advance(p,sticks)
-    assert.ok(Math.max(...f.body.motorOmega)*30/Math.PI<=13000.01)
+    const rpm=f.body.motorOmega.reduce((a,v)=>a+v,0)*30/(4*Math.PI)
+    assert.ok(rpm<=13020)
+    if(i===499)assert.ok(rpm>12800)
   }
   assert.ok(f.params.mass>1.34)
   assert.ok(p.every(Number.isFinite))
@@ -34,6 +36,39 @@ test('7-inch Betaflight SITL arms, hovers, tips forward and respects governor',a
   for(let i=0;i<500;i++)f.advance(p,pad)
   assert.ok(Math.abs(p[2]-20)<2)
   assert.deepEqual([...f.fc.rc.slice(5,8)],[1000,1000,1000])
+})
+test('Acro roll snaps settle without bounce-back or mixer clipping',async()=>{
+  const f=await createFlight()
+  for(const [throttle,load] of [[.75,0],[1,1],[.25,1]]){
+    const p=new Float32Array(14)
+    p[2]=35;p[13]=load
+    f.reset()
+    let peak=0,reverse=0,late=0,individual=0
+    for(let i=-180;i<245;i++){
+      f.advance(p,{radio:true,roll:i>=0&&i<60?1:0,pitch:0,yaw:0,tilt:0,throttle})
+      const rate=f.body.omega[0]*180/Math.PI
+      individual=Math.max(individual,Math.max(...f.body.motorOmega)*30/Math.PI)
+      peak=Math.max(peak,rate)
+      if(i>=60)reverse=Math.max(reverse,-rate)
+      if(i>=145)late=Math.max(late,Math.abs(rate))
+    }
+    assert.ok(peak>470&&peak<570,'peak '+peak)
+    assert.ok(reverse<10,'bounce '+reverse)
+    assert.ok(late<5,'settling '+late)
+    if(throttle===1)assert.ok(individual>13050)
+  }
+})
+test('assisted sprint has a meaningful payload penalty',async()=>{
+  const f=await createFlight()
+  const speeds=[0,1].map(load=>{
+    f.reset()
+    const p=new Float32Array(14)
+    p[2]=20;p[13]=load
+    for(let i=0;i<1750;i++)f.advance(p,{roll:0,pitch:1,yaw:0,throttle:0,tilt:0})
+    return p[3]
+  })
+  assert.ok(Math.abs(speeds[0]-18)<.4)
+  assert.ok(speeds[1]/speeds[0]<.8&&speeds[1]/speeds[0]>.72)
 })
 test('an assisted sprint can win kickoff and throw before the first tackle',async()=>{
   const f=await createFlight()

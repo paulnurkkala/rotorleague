@@ -23,15 +23,19 @@ export function hud(canvas,camera,data){
   function project(n,e,a){
     v.set(e,a,-n).applyMatrix4(camera.matrixWorldInverse)
     const behind=v.z>=-.001
+    if(behind&&Math.abs(v.x)+Math.abs(v.y)<.001)v.y=-1
     v.z=Math.min(v.z,-.001)
     v.applyMatrix4(camera.projectionMatrix)
     const k=Math.max(1,Math.abs(v.x)/.9,Math.abs(v.y)/.78)
-    return [x+x*v.x/k,y-y*v.y/k,k>1||behind]
+    const outside=behind||Math.abs(v.x)>1||Math.abs(v.y)>1
+    return [x+x*v.x/k,y-y*v.y/k,k>1||behind,outside,x+x*v.x,y-y*v.y]
   }
   const labels=[[x,42,122]]
   function marker(coords,label,col,ball=false){
     const pilot=!ball
-    const [X,Y,off]=project(...coords)
+    const [edgeX,edgeY,edge,outside,fullX,fullY]=project(...coords)
+    const off=ball?outside:edge
+    const X=ball&&!outside?fullX:edgeX,Y=ball&&!outside?fullY:edgeY
     const dist=Math.hypot(coords[0]-p[0],coords[1]-p[1],coords[2]-p[2])
     if(off){
       c.save();c.translate(X,Y);c.rotate(Math.atan2(Y-y,X-x))
@@ -49,12 +53,11 @@ export function hud(canvas,camera,data){
       text(off?Math.round(dist)+'m':label,X,labelY,col,'bold '+size+'px Cond')
       return
     }
-    if(ball){
-      const offset=Math.min(100,Math.max(25,h*.68/dist+13))
-      let labelY=Y-(off?16:offset)
+    if(ball&&off){
+      let labelY=Y-16
       const labelX=Math.max(48,Math.min(w-48,X))
       for(let attempt=0;attempt<7;attempt++){
-        if(labelY<18)labelY=Y+(off?22:offset)
+        if(labelY<18)labelY=Y+22
         if(!labels.some(([a,b,r])=>Math.abs(a-labelX)<r+40&&Math.abs(b-labelY)<20))break
         labelY+=labelY>Y?21:-21
       }
@@ -66,7 +69,11 @@ export function hud(canvas,camera,data){
   for(let i=1;i<6;i++){
     const b=state.subarray(20+i*14,34+i*14)
     const col=team[+(i>=3)]
-    if(i<3){
+    if(state[104+i]){
+      const [X,Y,off]=project(...b.slice(0,3))
+      if(!off)text('×',X,Y-14,'white','bold 20px Cond')
+      continue
+    }else if(i<3){
       for(let n=1;n<=9;n++){
         const t=n*.12
         const [X,Y,off]=project(b[0]+b[3]*t,b[1]+b[4]*t,b[2]+b[5]*t)
@@ -88,13 +95,24 @@ export function hud(canvas,camera,data){
   }
   for(let i=0;i<data.preview.length;i+=3){
     const [X,Y,off]=project(...data.preview.slice(i,i+3))
-    if(!off)dot(X,Y,3,yellow)
+    if(!off)dot(X,Y,2,yellow)
   }
   dot(x,y,2.5,'white')
   c.lineWidth=2;c.strokeStyle='white'
   for(let i=0;i<4;i++){
     c.beginPath();c.arc(x,y,11,i*Math.PI/2-.41,i*Math.PI/2+.41);c.stroke()
   }
+  if(data.sight){
+    const [,, ,outside,X,Y]=project(...data.sight.pos)
+    if(!outside){
+      c.save();c.translate(X,Y);c.rotate(Math.PI/4)
+      c.lineWidth=2.5;c.strokeStyle=data.sight.clear?'#86ff73':yellow
+      c.strokeRect(-6,-6,12,12);c.restore()
+    }
+  }
+  if(data.showTilt)text('TILT '+Math.round(data.tilt*180/Math.PI)+'°',x,y-50,'white','500 14px Mono')
+  if(state[104])text('DISABLED  '+(state[104]/250).toFixed(1)+'s',x,y+54,'#ffad8b','bold 22px Cond')
+  else if(state.slice(107,110).some((ticks,j)=>ticks>100&&state[113+j]===0))text('BASH',x,y+54,yellow,'bold 20px Cond')
   if(owner===0){
     const t=p[12],bob=Math.sin(t*24)*Math.exp(-6*t)*(25+18*p[11])
     const r=Math.min(w*.36,h*.52),base=h+r-h*.15+bob

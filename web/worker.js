@@ -1,19 +1,19 @@
 import { createFlight } from './flight.js'
 
 const {instance:{exports:core}}=await WebAssembly.instantiateStreaming(fetch('./arena.wasm'))
-const world=new Float32Array(core.memory.buffer,core.arena_reset(1),104)
+const world=new Float32Array(core.memory.buffer,core.arena_reset(1),116)
 const player=world.subarray(20,34)
 let flight, rates, input, running=false, last=0, accumulator=0, lastPublish=0
 let queuedTap=false
 function send(){
-  const preview=[]
+  let preview=[],sight=null
   if(world[3]===0){
-    for(let t=.1;t<=1.501;t+=.1){
-      const ptr=core.arena_preview(0,t)
-      preview.push(...new Float32Array(core.memory.buffer,ptr,3))
-    }
+    const shot=new Float32Array(core.memory.buffer,core.arena_shot(0),95)
+    const end=shot[93]?Math.ceil(shot[93]*10):15
+    preview=shot.slice(0,end*3)
+    if(shot[93])sight={pos:shot.slice(90,93),clear:!!shot[94]}
   }
-  postMessage({world,preview,quat:flight.body.quat,tilt:input.tilt,
+  postMessage({world,preview,sight,quat:flight.body.quat,tilt:input.tilt,
     rpm:Math.max(...flight.body.motorOmega)*30/Math.PI})
 }
 function update(){
@@ -23,10 +23,11 @@ function update(){
   last=now
   while(accumulator>=4){
     const restart=world[4]
-    if(!restart){
+    if(!restart&&!world[104]){
       flight.advance(player,input)
+      core.arena_set_up(0,...flight.cameraUp)
       if(queuedTap){player[9]=1;queuedTap=false}
-    }
+    }else queuedTap=false
     core.arena_step()
     if(restart===1)flight.reset()
     accumulator-=4
@@ -58,7 +59,7 @@ onmessage=async({data})=>{
         break
       case 'pause':running=false;queuedTap=false;break
       case 'recover':
-        if(running&&!world[4]){
+        if(running&&!world[4]&&!world[104]){
           core.arena_recover(0)
           flight.reset()
         }

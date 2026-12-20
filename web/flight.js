@@ -8,9 +8,20 @@ import {TALL_GRASS_PATCHES} from '../.upstream/sim/src/map/grass.ts'
 import {qRotate} from '../.upstream/sim/src/physics/math3d.ts'
 
 const frame=AIRCRAFT_PROFILES['multigp-pro-7']
+// Scale translation at the match boundary. Rates, RPM governor and
+// Betaflight time remain in the original 7-inch rig's units.
+const pace=1.2
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
 const pulse=x=>Math.round(1500+500*clamp(x,-1,1))
 export const defaults=[540,340,240]
+// Simulator-only tune for the 7-inch inertia and rotor model. Keep D
+// authority at high throttle and limit I buildup on large rate steps.
+const tune={
+  p_roll:64,i_roll:68,d_roll:48,d_max_roll:58,f_roll:90,
+  p_pitch:58,i_pitch:65,d_pitch:44,d_max_pitch:54,f_pitch:85,
+  p_yaw:85,i_yaw:90,f_yaw:195,
+  iterm_relax:'RPY',iterm_relax_cutoff:5,feedforward_boost:5,tpa_rate:20
+}
 export async function createFlight(rates=defaults){
   TALL_GRASS_PATCHES.length=0
   const url=new URL('./bf/bf_sitl.mjs',import.meta.url)
@@ -30,6 +41,7 @@ export async function createFlight(rates=defaults){
     commands.push('set '+axis+'_rc_rate = 20','set '+axis+'_expo = '+(i===2?0:10),
       'set '+axis+'_srate = '+Math.round(clamp(rates[i],200,1200)/10))
   }
+  for(const [field,value] of Object.entries(tune))commands.push('set '+field+' = '+value)
   for(const cmd of commands){
     const reply=fc.cliCommand(cmd)
     if(/###ERROR|INVALID NAME|INVALID VALUE/i.test(reply))throw Error(cmd+' '+reply)
@@ -45,9 +57,25 @@ export async function createFlight(rates=defaults){
   loop.setRC(1500,1500,1000,1500,1800)
   loop.run(300)
   if(!fc.armed)throw Error('Arming flags '+fc.armingDisableFlags)
+  // The pinned SITL build can drive collective beyond the configured RPM
+  // target on sustained punch-outs. Bound mean ESC voltage using the
+  // motor's back EMF and prop load at 13k, retaining mixer differences.
+  const omega=frame.fc.rpmLimit*Math.PI/30
+  const kv=params.motorKvRpmPerVolt*Math.PI/30
+  const targetVoltage=omega/kv+params.motorResistance*params.cQ*omega*omega*kv
+  loop.onSitlTick=()=>{
+    const m=fc.motors
+    const mean=(m[0]+m[1]+m[2]+m[3])*.25
+    const cap=targetVoltage/Math.max(1,body.batteryVterm)
+    if(mean<=cap)return
+    const span=mean-Math.min(m[0],m[1],m[2],m[3])
+    const scale=span>cap?cap/span:1
+    for(let i=0;i<4;i++)m[i]=cap+(m[i]-mean)*scale
+  }
   const ray=[1,0,0]
   const direction=[1,0,0]
-  const maxOmega=frame.fc.rpmLimit*Math.PI/30
+  const cameraUp=[0,0,1]
+  const upRay=[0,0,-1]
   let trim=0
   function reset(){
     quad.reset(20)
@@ -58,12 +86,13 @@ export async function createFlight(rates=defaults){
   function advance(p,input){
     const {roll,pitch,yaw,throttle,radio,tilt,hold}=input
     const load=p[13]
-    params.mass=frame.params.mass*(1+.12*load)
+    params.mass=frame.params.mass*(1+.18*load)
     for(let k=0;k<3;k++){
-      params.bodyDragCdA[k]=frame.params.bodyDragCdA[k]*(1+.2*load)
-      params.inertia[k]=frame.params.inertia[k]*(1+.05*load)
+      params.bodyDragCdA[k]=frame.params.bodyDragCdA[k]*(1+.85*load)
+      params.rotorDragCoeff[k]=frame.params.rotorDragCoeff[k]*(1+.44*load)
+      params.inertia[k]=frame.params.inertia[k]*(1+.07*load)
       body.position[k]=p[k]*(k===2?-1:1)
-      body.velocity[k]=p[k+3]*(k===2?-1:1)
+      body.velocity[k]=p[k+3]*(k===2?-1:1)/pace
     }
     if(radio&&!input.assisted){
       loop.setRC(pulse(roll),pulse(pitch),pulse(throttle*2-1),pulse(yaw),1800)
@@ -82,20 +111,22 @@ export async function createFlight(rates=defaults){
     fc.rc[5]=hold?2000:1000
     fc.rc[6]=input.recover?2000:1000
     fc.rc[7]=input.pause?2000:1000
-    for(let i=0;i<32;i++){
-      loop.stepPhysics()
-      // Guard against transient overshoot of the firmware's RPM governor.
-      for(let m=0;m<4;m++)body.motorOmega[m]=Math.min(maxOmega,body.motorOmega[m])
-    }
+    // Betaflight governs average RPM. Individual motors need headroom
+    // above that target for differential roll, pitch and yaw corrections.
+    for(let i=0;i<32;i++)loop.stepPhysics()
     for(let k=0;k<3;k++){
-      p[k]=body.position[k]*(k===2?-1:1)
-      p[k+3]=body.velocity[k]*(k===2?-1:1)
+      p[k]+=(body.position[k]*(k===2?-1:1)-p[k])*pace
+      p[k+3]=body.velocity[k]*(k===2?-1:1)*pace
     }
     ray[0]=Math.cos(tilt)
     ray[2]=-Math.sin(tilt)
     qRotate(direction,body.quat,ray)
+    upRay[0]=ray[2]
+    upRay[2]=-ray[0]
+    qRotate(cameraUp,body.quat,upRay)
+    cameraUp[2]*=-1
     p[6]=direction[0];p[7]=direction[1];p[8]=-direction[2]
     p[9]=hold?1:0
   }
-  return {advance,reset,body,fc,params}
+  return {advance,reset,body,fc,params,cameraUp}
 }

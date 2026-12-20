@@ -18,7 +18,9 @@ Setup downloads Zig 0.13.0 to .tools and a [pinned FPVsim checkout](https://gith
 
 ## First flight
 
-Hold W at kickoff to reach midfield. Fly into the ball, then ease back on pitch to line up the orange ring. Hold Space to charge for up to one second, then release. The white reticle follows the FPV camera. Yellow dots predict the free shot including your velocity. Cyan dots show teammate movement for roughly the next second. An orange arc warns of a closing opponent. No assisted steering is applied to a pass.
+Hold W at kickoff to reach midfield. Fly into the ball, then ease back on pitch to line up the orange ring. Hold Space to charge for up to one second, then release. Cyan dots show teammate movement for roughly the next second. An orange arc warns of a closing opponent.
+
+The white reticle follows the camera. The ball starts 82 cm underneath the drone, inherits 65% of its velocity and leaves along the camera axis. A climb can send it above the reticle. Yellow dots show the predicted flight. A diamond appears when the path reaches the far goal plane within three seconds. Green means the ball should clear the rim if nobody intercepts it. A full-power level throw uses backspin to fly nearly flat at first. Bank to bend the shot toward the top of your camera image, or fly inverted to dip it. The spin is fixed on release.
 
 | Keyboard | Action |
 | --- | --- |
@@ -27,6 +29,7 @@ Hold W at kickoff to reach midfield. Fly into the ball, then ease back on pitch 
 | Q / E | Yaw left / right |
 | Left Shift / Left Ctrl | Climb / descend |
 | Space | Hold and release to throw |
+| ↑ / ↓ | Raise or lower camera tilt in flight by one degree, saved automatically |
 | R | Return to starting position and drop possession |
 | Esc | Pause or resume |
 
@@ -45,8 +48,9 @@ The simulator arms automatically in midair. Actual rates start at 200 center, 54
 ## Rules under test
 
 - The cage is 120 × 70 × 60 m. Ring centers sit 20 m high, 10 m inside each end. A free ball has to clear the ring in the attacking direction. The backs of both goals are playable.
-- The ball drops under 1.4 m/s² effective gravity with linear drag of 0.45/s. Wall restitution is 0.85. The 1.35 m catch radius uses swept motion. Contact transfers possession above 2 m/s closing speed, with brief anti-retackle protection.
-- A catch transfers 9.5% of relative velocity, capped at 4 m/s, plus a short downward bump. A harder interception increases the load for one second. Normal load adds 12% mass, 20% drag area and 5% inertia. Match direction and speed for a clean reception.
+- The ball drops under 1.95 m/s² effective gravity with linear drag of 0.45/s. Wall restitution is 0.85. The 1.35 m catch radius uses swept motion. Contact transfers possession at 2 m/s closing speed after a brief protection period. The previous owner must wait a second and separate by over 3.5 m before tackling back.
+- An off-ball ram at 8 m/s or faster into an opponent, with at least 7 m/s closing speed and a clear attacker, knocks them out for one second. A short immunity window prevents chain stuns. Support bots try to knock keepers out of the way and look for a pass before shooting.
+- Drone translation is scaled by 1.2 at the arena boundary. A catch transfers 9.5% of relative velocity, capped at 4 m/s, plus a short downward bump. A harder interception increases the load for one second. Normal load adds 18% mass, 85% drag area, 44% rotor drag and 7% inertia. Match direction and speed for a clean reception.
 - The charge sets launch speed from 12 to 38 m/s along the camera axis. The ball inherits 65% of drone velocity. The former thrower cannot recatch for 0.4 s.
 - Later playtest reminder — compare the current charged release with **Option C**, a short toss above the drone followed by a physical strike. Only the charged release is active.
 
@@ -55,11 +59,11 @@ The simulator arms automatically in midair. Actual rates start at 200 center, 54
 [core/arena.h](core/arena.h) is the C boundary for one match. [core/arena.cpp](core/arena.cpp) contains the fixed-step match, bots, interactions, trajectory prediction and scoring. It has no browser or rendering dependency. The same source builds to standalone WebAssembly and a native library. A Unity client can call the C exports with P/Invoke. Use sequential 32-bit floats, a C calling convention and a native pointer to the match. The host owns the simulation clock.
 
 1. Call `arena_reset(mask)`. Each set bit chooses an externally flown pilot, with slots 0–2 blue and 3–5 orange. The local worker uses mask 1. Mask 0 runs six bots. Use one writer per slot.
-2. At 250 Hz, take the last corrected position, velocity and load for each external pilot. Run its flight adapter for 4 ms. Write the resulting position, velocity, unit optical axis and throw switch into the slot. Positions use north/east/up, metres and seconds.
+2. At 250 Hz, take the last corrected position, velocity and load for each external pilot. Unless stunned, run its flight adapter for 4 ms. Write the resulting position, velocity, unit optical axis and throw switch into the slot. Supply camera up with `arena_set_up` and use `arena_shot` to predict a release. Positions use north/east/up, metres and seconds. ABI v2 appends six stun timers in ticks and six attacker IDs after the original 104 floats.
 3. Call `arena_step()` exactly once. Read the corrected snapshot, including any collision impulses, before advancing the next interval. While restart is positive, skip flight and keep stepping the match. Reset aircraft orientation at kickoff. Render snapshots independently.
 4. For network play, place the single match authority on a server. Pilot slots are ready for other flight adapters. Transport, validation, prediction and reconciliation are future work.
 
-The browser host runs [FPVsim's Pro Spec profile](https://github.com/protocol113/FPVsim/blob/913b5eebfc1a7bdfc7b37396b7067ea1f25b98e2/sim/src/physics/aircraft-components.ts) and Betaflight SITL in a worker at 8 kHz, 32 steps per match tick. A virtual 500 Hz receiver feeds the firmware. A hard mechanical RPM guard backs up its limiter. The 1.2 kg 7-inch 6S build follows [MultiGP's class specifications](https://www.multigp.com/class-specifications/) and the [IO26 Pro Spec 13K format](https://www.multigp.com/io26/race-formats/). The aircraft is an engineering baseline. The shipped SITL firmware has not been verified as the event KAACK build.
+The browser host runs [FPVsim's Pro Spec profile](https://github.com/protocol113/FPVsim/blob/913b5eebfc1a7bdfc7b37396b7067ea1f25b98e2/sim/src/physics/aircraft-components.ts) and Betaflight SITL in a worker at 8 kHz, 32 steps per match tick. A virtual 500 Hz receiver feeds the firmware. The 13k target applies to average RPM. A collective motor voltage limit backs up the firmware and leaves individual motors headroom for corrections. The simulator tune in web/flight.js is specific to this model. The 1.2 kg 7-inch 6S build follows [MultiGP's class specifications](https://www.multigp.com/class-specifications/) and the [IO26 Pro Spec 13K format](https://www.multigp.com/io26/race-formats/). The aircraft is an engineering baseline. The shipped SITL firmware has not been verified as the event KAACK build.
 
 The five bots use a reduced acceleration and velocity model with shared possession and collision rules. The full human flight adapter still depends on TypeScript and the upstream WASM firmware. A native port needs an equivalent flight adapter or embedded runtime. Only the match core has been built natively. Compare stick traces, hover, rate response, load transitions and RPM before switching flight engines.
 

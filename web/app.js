@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {arena} from './arena.js'
 import {racer,rival,orb,blue,orange} from './models.js'
-import {configure,sticks,key,clearKeys,refreshMeters,pilot} from './controls.js'
+import {configure,sticks,key,clearKeys,refreshMeters,pilot,adjustTilt} from './controls.js'
 import {hud} from './hud.js'
 
 const $=s=>document.getElementById(s)
@@ -23,6 +23,7 @@ const worker=new Worker('./worker.js',{type:'module'})
 let frame,mode='menu',ready=false,cage
 let sound=true,audio,motor,gain,lastInput=''
 let wasRecover=false,wasPause=false
+let tiltUntil=0
 function tone(freq,duration=.18){
   if(!audio||!sound)return
   const osc=audio.createOscillator(),vol=audio.createGain()
@@ -64,6 +65,7 @@ worker.onmessage=({data})=>{
   }else{
     if(mode==='play'&&frame){
       if(data.world[4]&&!frame.world[4])tone(660,.6)
+      else if(data.world[104]&&!frame.world[104])tone(82,.32)
       else if(data.world[3]===0&&frame.world[3]!==0)tone(480)
       else if(data.world[3]!==0&&frame.world[3]===0)tone(260)
     }
@@ -93,7 +95,7 @@ function pause(ended=false){
   if(mode!=='play')return
   mode=ended?'end':'pause';send('pause')
   $('result').textContent=ended?(frame.world[5]?'Orange wins':'Blue wins'):'Paused'
-  $('tip').textContent=ended?('Blue '+frame.world[1]+'  /  Orange '+frame.world[2]):'Fly into the ball to catch it. Hold and release '+(pilot.radio?'your throw switch':'Space')+' to shoot. R recovers your drone.'
+  $('tip').textContent=ended?('Blue '+frame.world[1]+'  /  Orange '+frame.world[2]):'Hold and release '+(pilot.radio?'your throw switch':'Space')+' to shoot. The yellow diamond predicts your shot at the ring. Green means it fits. Bank to curve the ball. ↑ and ↓ adjust tilt. Ram an opponent at speed to disable them for a second. R recovers your drone.'
   $('resume').hidden=ended
   $('pause').showModal()
   clearKeys()
@@ -128,6 +130,12 @@ function poll(){
 window.addEventListener('keydown',e=>{
   if(mode!=='play')return
   e.preventDefault()
+  if(e.code==='ArrowUp'||e.code==='ArrowDown'){
+    adjustTilt(e.code==='ArrowUp'?1:-1)
+    tiltUntil=performance.now()+1500
+    poll()
+    return
+  }
   if(e.repeat)return
   if(e.code==='Escape'){pause();return}
   if(e.code==='KeyR'){send('recover');return}
@@ -163,13 +171,15 @@ function renderFlight(){
     // Raise the silhouette's apparent width at range without touching
     // the match collision hull or altering close-up scale.
     g.scale.setScalar(Math.min(2.15,Math.max(1,g.position.distanceTo(camera.position)*.031)))
-    g.rotation.set(-Math.atan2(s[k+5],28),Math.atan2(-s[k+4],s[k+3]),0)
+    const stun=s[105+i]/250
+    g.rotation.set(-Math.atan2(s[k+5],28),Math.atan2(-s[k+4],s[k+3]),stun*Math.PI*2)
   }
   ball.visible=s[3]!==0
   ball.position.set(s[9],s[10],-s[8])
   ball.rotation.set(s[0]*.002,s[0]*.003,0)
   renderer.render(scene,camera)
   frame.radio=pilot.radio
+  frame.showTilt=performance.now()<tiltUntil
   hud($('hud'),camera,frame)
 }
 function renderHome(t){

@@ -1,0 +1,21 @@
+{
+  "name": "rotor-league",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "build": "node scripts/build.mjs",
+    "start": "npm run build && node scripts/server.mjs",
+    "test": "npm run build && node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "three": "0.178.0",
+    "@fontsource/barlow-condensed": "5.2.5",
+    "@fontsource/space-grotesk": "5.2.5",
+    "@fontsource/ibm-plex-mono": "5.2.5"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.9",
+    "playwright-core": "1.55.0"
+  }
+}

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rotor League · Pro Spec Arena</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<canvas id="hud" hidden></canvas>
+<main id="home">
+<header>
+<svg class="mark" viewBox="0 0 87 42" aria-label="Rotor League"><path d="M0 3h48l-5 9H16L0 3Zm14 14h26l-4 8h-9zM51 3h12L44 39H32zm15 0h21l-12 9H61zm-8 14h11L61 31h11l-9 8H46z"/></svg>
+<div class="row"><span id="source">KEYBOARD</span><i class="sep"></i>
+<button id="sound" class="icon" aria-label="Toggle audio" title="Audio on"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8 M19 5q7 7 0 14"/></svg></button>
+<button id="fullscreen" class="icon" title="Fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+</div></header>
+<section id="hero">
+<div class="kicker"><span></span> FPV DRONE SPORT </div>
+<h1>ROTOR<br><em>LEAGUE</em></h1>
+<div class="match"><b>3v3 Arena</b><span>•</span> 5 min <span>•</span> Bot match</div>
+<div class="actions"><button class="primary" id="start" disabled>Start match <svg viewBox="0 0 24 24"><path d="m5 4 8 8-8 8m8-16 8 8-8 8"/></svg></button>
+<button class="secondary" id="controls"><svg viewBox="0 0 24 24"><path d="M3 8h4m5 0h9M3 16h10m5 0h3"/><circle cx="9.5" cy="8" r="2.5"/><circle cx="15.5" cy="16" r="2.5"/></svg>Controls</button></div>
+<p id="notice">Initializing flight controller…</p>
+</section>
+<footer><div class="row"><svg viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0q0 5-7 12-7-7-7-12Z"/><circle cx="12" cy="10" r="2.3"/></svg> SUMMIT ARENA</div>
+<div class="row spec"><i></i>7″ PRO SPEC <i></i>6S <i></i>13K RPM</div></footer>
+</main>
+<dialog id="options">
+<form method="dialog"><button class="close icon" aria-label="Close">×</button></form>
+<h2>Pilot controls</h2>
+<div class="tabs"><button id="keysTab">Keyboard</button><button id="padTab">Radio / USB</button></div>
+<section id="keyboard">
+<dl><dt>Pitch forward / back</dt><dd>W &nbsp; S</dd><dt>Roll left / right</dt><dd>A &nbsp; D</dd>
+<dt>Yaw left / right</dt><dd>Q &nbsp; E</dd><dt>Climb / descend</dt><dd>Shift &nbsp; Ctrl</dd>
+<dt>Charge / release throw</dt><dd>Space</dd>
+<dt>Recover / pause</dt><dd>R &nbsp; Esc</dd></dl>
+<p>Keyboard uses auto-level and climb assistance. Fly into the ball to catch it. Bump the carrier to steal. Release a shot through the orange ring.</p>
+</section>
+<section id="radio" hidden>
+<select id="device" aria-label="USB device"></select>
+<div id="mapping"></div>
+<p>Acro · AETR. Meters should rise for right roll, forward pitch, more throttle and right yaw. Use a momentary switch for throw. R recovers and Esc pauses. The simulator arms at kickoff.</p>
+<div class="rates">Actual max °/s <input id="roll" aria-label="Roll maximum rate" type="number" min="200" max="1200" step="10"><input id="pitch" aria-label="Pitch maximum rate" type="number" min="200" max="1200" step="10"><input id="yaw" aria-label="Yaw maximum rate" type="number" min="200" max="1200" step="10"></div>
+</section>
+<label class="angle">Camera tilt<input id="tilt" type="range" min="0" max="60"><output id="angle"></output></label>
+<p id="error"></p><button class="primary" id="save">Apply controls</button>
+</dialog>
+<dialog id="pause"><h2 id="result">Paused</h2><p id="tip"></p><button class="primary" id="resume">Resume</button><button class="secondary" id="quit">Main menu</button></dialog>
+<script type="module" src="app.js"></script>
+</body></html>

@@ -1,0 +1,7 @@
+.tools/
+.upstream/
+.zig-cache/
+node_modules/
+public/
+build/
+*.log

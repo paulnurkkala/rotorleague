@@ -25,6 +25,15 @@ test('7-inch Betaflight SITL arms, hovers, tips forward and respects governor',a
   }
   assert.ok(f.params.mass>1.34)
   assert.ok(p.every(Number.isFinite))
+  f.advance(p,{radio:true,roll:-1,pitch:.5,throttle:.4,yaw:1,tilt:0,hold:true,recover:true})
+  assert.deepEqual([...f.fc.rc.slice(0,8)],[1000,1750,1400,2000,1800,2000,2000,1000])
+  f.reset()
+  p.fill(0)
+  p[2]=20
+  const pad={radio:true,assisted:true,roll:0,pitch:0,yaw:0,throttle:.5,tilt:0}
+  for(let i=0;i<500;i++)f.advance(p,pad)
+  assert.ok(Math.abs(p[2]-20)<2)
+  assert.deepEqual([...f.fc.rc.slice(5,8)],[1000,1000,1000])
 })
 test('an assisted sprint can win kickoff and throw before the first tackle',async()=>{
   const f=await createFlight()

@@ -62,6 +62,62 @@ select,input[type=number]{background:#202935;color:white;padding:6px;border:1px 
 .map span{width:72px}
 meter{width:23%}
 #error{color:#ffb992}
+#source{font:inherit;letter-spacing:inherit;padding:6px 0}
+#source:hover,.link,.step,.nav button:last-child{color:var(--acid)}
+#options.controller{width:min(610px,95vw);padding:25px 30px}
+.controller h2{margin-bottom:14px}
+.controller select{width:100%;text-overflow:ellipsis}
+.picker,.choices,.step,.nav,#diagram,.channel{display:flex;align-items:center;gap:10px}
+.picker{margin:14px 0}
+.picker label{flex:1;min-width:0;font-size:13px;color:#aebdd6}
+.picker select{display:block;margin-top:5px}
+.choices button{flex:1;padding:0 6px;margin-top:0;font-size:18px}
+.link,.nav button{font:700 16px Cond;letter-spacing:.7px;padding:10px 0}
+.nav{justify-content:space-between;gap:16px}
+.nav button{color:#abb8cc}
+.nav button:hover,.link:hover{color:white}
+#neutral,#skip{margin-left:auto;color:var(--acid)}
+.step{font:500 13px Mono;letter-spacing:1px;justify-content:space-between;margin:18px 0 6px}
+#progress{width:100%;height:6px;appearance:none;border:0}
+#progress::-webkit-progress-bar{background:#354154}
+#progress::-webkit-progress-value{background:var(--acid)}
+#guide h3{font:700 32px Cond;text-transform:uppercase;margin:18px 0 0}
+#instruction{margin:5px 0 14px;min-height:43px}
+#diagram{background:#09101c;justify-content:center;gap:32px;padding:24px 0;border:1px solid #2c3949}
+.stick{display:grid;place-items:center;border-radius:50%;border:2px solid #46536b;width:86px;height:86px;background:linear-gradient(90deg,transparent 49%,#34435a 49% 51%,transparent 51%),linear-gradient(transparent 49%,#34435a 49% 51%,transparent 51%)}
+.stick.highlight{border-color:var(--acid)}
+.stick i{width:21px;height:21px;border-radius:50%;background:#8898ad;border:3px solid #171e30;outline:1px solid #8495a7;transition:transform .18s}
+.highlight i{background:var(--acid);outline-color:var(--acid)}
+.single .stick:last-child{display:none}
+#symbol{font:36px Arial;color:var(--acid);min-width:36px;text-align:center}
+#detected{color:#cad4e5;text-align:center;padding:12px 0;min-height:42px;font:500 13px Mono}
+.reviewing :is(.choices,#advice,#manual){display:none}
+#review .step{margin:0}
+#check,.fine{font-size:13px;margin:5px 0 10px}
+#review details{font-size:14px}
+summary{cursor:pointer;color:var(--acid)}
+.channel{gap:8px;margin:7px 0;font-size:14px}
+.channel select{width:30%;font-size:12px}
+.channel small,.channel output{font:500 12px Mono;color:#92a3bf;min-width:35px}
+.channel output{color:var(--acid)}
+.channel span{width:64px}
+.channel label{font-size:13px}
+.track{flex:1;height:7px;background:#354154;position:relative}
+.track i{display:block;background:var(--acid);height:100%}
+.track:after{content:'';position:absolute;left:50%;top:-3px;height:13px;border-left:1px solid #edf5ff}
+@media(max-height:900px){
+  #options.controller{padding-block:16px}
+  .controller h2{font-size:36px;margin-bottom:6px}
+  .controller .tabs,.picker{margin:6px 0}
+  .channel{margin:4px 0}
+  .channel select{padding:4px}
+  .controller .angle{padding-top:8px}
+  .controller #error:empty{display:none}
+}
+@media(max-width:540px){
+  #options.controller{padding:18px 14px}.channel{gap:4px}.channel small{display:none}.channel select{width:30%}
+  #diagram{gap:12px}.picker{display:grid;grid-template-columns:1fr}
+}
 dialog .primary,dialog .secondary{width:100%;height:51px;margin-top:14px}
 [hidden]{display:none!important}
 @media(max-aspect-ratio:1/1){

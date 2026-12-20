@@ -11,7 +11,7 @@
 <main id="home">
 <header>
 <svg class="mark" viewBox="0 0 87 42" aria-label="Rotor League"><path d="M0 3h48l-5 9H16L0 3Zm14 14h26l-4 8h-9zM51 3h12L44 39H32zm15 0h21l-12 9H61zm-8 14h11L61 31h11l-9 8H46z"/></svg>
-<div class="row"><span id="source">KEYBOARD</span><i class="sep"></i>
+<div class="row"><button id="source" title="Set up controller">KEYBOARD</button><i class="sep"></i>
 <button id="sound" class="icon" aria-label="Toggle audio" title="Audio on"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8 M19 5q7 7 0 14"/></svg></button>
 <button id="fullscreen" class="icon" title="Fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
 </div></header>
@@ -29,7 +29,7 @@
 <dialog id="options">
 <form method="dialog"><button class="close icon" aria-label="Close">×</button></form>
 <h2>Pilot controls</h2>
-<div class="tabs"><button id="keysTab">Keyboard</button><button id="padTab">Radio / USB</button></div>
+<div class="tabs"><button id="keysTab">Keyboard</button><button id="padTab">Controller / Radio</button></div>
 <section id="keyboard">
 <dl><dt>Pitch forward / back</dt><dd>W &nbsp; S</dd><dt>Roll left / right</dt><dd>A &nbsp; D</dd>
 <dt>Yaw left / right</dt><dd>Q &nbsp; E</dd><dt>Climb / descend</dt><dd>Shift &nbsp; Ctrl</dd>
@@ -39,9 +39,32 @@
 </section>
 <section id="radio" hidden>
 <select id="device" aria-label="USB device"></select>
+<p id="plug">Connect a gamepad and press A, or plug in a radio in USB joystick mode and move a stick. Keep this window focused.</p>
+<section id="setup" hidden>
+<div class="picker"><label>Input type<select id="kind"><option value="pad">Gamepad · centered</option><option value="radio">Radio · low throttle</option></select></label>
+<label>Flight mode<select id="assist"><option value="acro">Acro</option><option value="level">Assisted</option></select></label></div>
+<p id="advice"></p>
+<div class="choices"><button id="calibrate" class="primary">Calibrate</button><button id="xbox" class="secondary">Xbox 360 preset</button></div>
+<button class="link" id="manual">Manual mapping</button>
+</section>
+<section id="guide" hidden>
+<div class="step"><output id="counter"></output><span id="destination"></span></div>
+<progress id="progress" max="8"></progress>
+<h3 id="title"></h3>
+<p id="instruction" aria-live="polite"></p>
+<div id="diagram" aria-hidden="true"><div class="stick"><i></i></div><b id="symbol"></b><div class="stick"><i></i></div></div>
+<div id="detected"></div>
+<div class="nav"><button id="cancelCal">Cancel</button><button id="back">Back</button><button id="retry">Retry</button><button id="skip">Skip</button><button id="neutral">Capture neutral</button></div>
+</section>
+<section id="review" hidden>
+<div class="step"><output id="status"></output><button class="link" id="again">Recalibrate</button></div>
+<p id="check"></p>
 <div id="mapping"></div>
-<p>Acro · AETR. Meters should rise for right roll, forward pitch, more throttle and right yaw. Use a momentary switch for throw. R recovers and Esc pauses. The simulator arms at kickoff.</p>
+<p class="fine" id="mappingTip"></p>
+<details><summary>Flight settings</summary>
 <div class="rates">Actual max °/s <input id="roll" aria-label="Roll maximum rate" type="number" min="200" max="1200" step="10"><input id="pitch" aria-label="Pitch maximum rate" type="number" min="200" max="1200" step="10"><input id="yaw" aria-label="Yaw maximum rate" type="number" min="200" max="1200" step="10"></div>
+</details>
+</section>
 </section>
 <label class="angle">Camera tilt<input id="tilt" type="range" min="0" max="60"><output id="angle"></output></label>
 <p id="error"></p><button class="primary" id="save">Apply controls</button>

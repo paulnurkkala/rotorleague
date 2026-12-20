@@ -22,6 +22,7 @@ const ball=orb(scene)
 const worker=new Worker('./worker.js',{type:'module'})
 let frame,mode='menu',ready=false,cage
 let sound=true,audio,motor,gain,lastInput=''
+let wasRecover=false,wasPause=false
 function tone(freq,duration=.18){
   if(!audio||!sound)return
   const osc=audio.createOscillator(),vol=audio.createGain()
@@ -74,13 +75,15 @@ function play(){
   if(!ready)return
   const input=sticks()
   if(!input){
-    const msg='Radio disconnected. Reconnect it or select keyboard controls.'
+    const msg='Controller disconnected. Reconnect it or select keyboard controls.'
     $(mode==='menu'?'notice':'tip').textContent=msg
     return
   }
   enableAudio()
   $('pause').close();$('home').hidden=true;$('hud').hidden=false
   mode='play'
+  wasRecover=!!input.recover
+  wasPause=!!input.pause
   clearKeys()
   lastInput=''
   send('play',{input})
@@ -113,7 +116,12 @@ $('sound').onclick=()=>{
 configure(init)
 function poll(){
   const input=sticks()
-  if(!input){pause();return}
+  if(!input){pause();$('tip').textContent='Controller disconnected. Reconnect to resume.';return}
+  const pauseEdge=input.pause&&!wasPause
+  wasPause=!!input.pause
+  if(input.recover&&!wasRecover)send('recover')
+  wasRecover=!!input.recover
+  if(pauseEdge){pause();return}
   const serial=JSON.stringify(input)
   if(serial!==lastInput){send('input',{input});lastInput=serial}
 }
@@ -195,6 +203,13 @@ function render(ms){
   }
   if(mode==='play')poll()
   renderer.clear()
+  if(mode==='pause'&&pilot.radio){
+    const input=sticks()
+    if(input){
+      if(input.pause&&!wasPause)play()
+      wasPause=!!input.pause
+    }
+  }
   if(mode==='menu')renderHome(ms*.001)
   else if(frame)renderFlight()
 }

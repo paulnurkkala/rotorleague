@@ -65,20 +65,23 @@ export async function createFlight(rates=defaults){
       body.position[k]=p[k]*(k===2?-1:1)
       body.velocity[k]=p[k+3]*(k===2?-1:1)
     }
-    if(radio){
+    if(radio&&!input.assisted){
       loop.setRC(pulse(roll),pulse(pitch),pulse(throttle*2-1),pulse(yaw),1800)
     }else{
-      // Keyboard flies through the same rate controller with an outer
-      // attitude and climb-rate loop. A radio bypasses both assists.
+      // Keyboard and assisted gamepads use outer attitude and climb-rate loops.
       const [w,x,y,z]=body.quat
       const bank=Math.atan2(2*(w*x+y*z),1-2*(x*x+y*y))
       const nose=Math.asin(clamp(2*(w*y-z*x),-1,1))
-      const err=throttle*7+body.velocity[2]
+      const err=(radio?2*throttle-1:throttle)*7+body.velocity[2]
       trim=clamp(trim+err*.0008,-.26,.26)
       const power=.565+trim+err*.078+.47*(1-Math.cos(nose)*Math.cos(bank))
       loop.setRC(pulse((roll*.6-bank)*1.4),pulse((nose+pitch*.92)*1.55),
         pulse(power*2-1),pulse(yaw*.51),1800)
     }
+    // AUX1 remains the simulation arm channel. Game switches use AUX2–4.
+    fc.rc[5]=hold?2000:1000
+    fc.rc[6]=input.recover?2000:1000
+    fc.rc[7]=input.pause?2000:1000
     for(let i=0;i<32;i++){
       loop.stepPhysics()
       // Guard against transient overshoot of the firmware's RPM governor.

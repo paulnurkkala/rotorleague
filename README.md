@@ -30,7 +30,17 @@ Hold W at kickoff to reach midfield. Fly into the ball, then ease back on pitch 
 | R | Return to starting position and drop possession |
 | Esc | Pause or resume |
 
-Keyboard mode uses attitude and climb assists through the same Betaflight loop. For Acro, connect a USB game controller or FPV transmitter in joystick mode and move a stick. In **Controls → Radio / USB**, choose the device, map and invert channels using the live meters, and select a spring-loaded button or axis for throw. Check throttle travel and direction before starting. The simulator arms automatically in midair. Actual rates start at 200 center, 540/340/240 max and 0.10/0.10/0 expo. Max rates and camera tilt are saved in browser storage. Reopen Controls from the main menu to change the setup.
+## Calibrate a controller
+
+1. Open **Controls → Controller / Radio**. Press A on a connected Xbox controller, or move a stick on a radio in USB joystick mode. Pick the device from the list.
+2. Choose **Gamepad** for spring-centered sticks or **Radio** for a throttle that stays where you put it. Gamepads default to assisted flight, with self-leveling and a centered climb command. Select Acro for direct Betaflight rate control. Radios always use Acro.
+3. Choose **Calibrate**. Center the sticks, lower a radio throttle fully and release the switches. Capture neutral. Move only the prompted stick to its endpoint and hold briefly, then follow the next direction. The guide learns polarity and range. You can retry each step.
+4. Activate and release each desired button, trigger or switch. Throw uses AUX2, recover AUX3 and pause AUX4. Skip any optional switch to use its keyboard shortcut. The simulator reserves AUX1 for automatic arming.
+5. Verify the meters before saving. CH1–4 follow roll, pitch, throttle and yaw. Right roll, forward pitch, higher throttle and right yaw should increase the readings. Centered sticks read 1500 and endpoints read 1000 and 2000. Use Flip to reverse a channel. Choose **Save & use controller**. Profiles persist per device layout in this browser.
+
+The **Xbox 360 preset** skips calibration for standard mappings. Left stick controls throttle and yaw, right stick controls pitch and roll. Hold RT to charge and release to throw. Y recovers and Start pauses or resumes. Use guided calibration if your controller reports different inputs. Disconnecting during a match pauses the game.
+
+The simulator arms automatically in midair. Actual rates start at 200 center, 540/340/240 max and 0.10/0.10/0 expo. Max rates and camera tilt are saved in browser storage. Reopen Controls from the main menu to change the setup.
 
 ## Rules under test
 

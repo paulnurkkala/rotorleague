@@ -4,7 +4,7 @@ const browser=await chromium.launch({channel:process.env.BROWSER||'msedge',headl
 try{
   const p=await browser.newPage({viewport:{width:1440,height:900}})
   await p.addInitScript(()=>{
-    const radio={id:'Virtual AETR test',axes:[0,0,-.12,0],buttons:[{value:0}]}
+    const radio={id:'Xbox 360 Controller',mapping:'standard',index:0,axes:[0,0,0,0],buttons:Array.from({length:16},()=>({value:0}))}
     Object.defineProperty(navigator,'getGamepads',{value:()=>sessionStorage.unplugged?[]:[radio]})
     window.disconnectRadio=()=>{
       sessionStorage.unplugged='true'
@@ -38,10 +38,46 @@ try{
     await p.waitForSelector('#start:enabled')
     await p.click('#controls')
     await p.click('#padTab')
+    await p.click('#xbox')
+    await p.screenshot({path:'build/xbox.jpg'})
+    await p.click('#again')
+    await p.click('#neutral')
+    await p.screenshot({path:'build/guide.jpg'})
+    const phase=(slot,name)=>p.waitForSelector('#guide[data-slot="'+slot+'"][data-phase="'+name+'"]',{timeout:5000})
+    const move=(i,value)=>p.evaluate(([i,v])=>window.simRadio.axes[i]=v,[i,value])
+    const button=(i,value)=>p.evaluate(([i,v])=>window.simRadio.buttons[i].value=v,[i,value])
+    for(const [slot,axis,dir] of [[2,1,-1],[0,2,1],[1,3,-1],[3,0,1]]){
+      await phase(slot,'positive')
+      await move(axis,dir)
+      await phase(slot,'negative')
+      await move(axis,-dir)
+      await phase(slot,'return')
+      await move(axis,0)
+    }
+    for(const [slot,b] of [[4,7],[5,3],[6,9]]){
+      await phase(slot,'positive')
+      await button(b,1)
+      await phase(slot,'return')
+      await button(b,0)
+    }
+    await p.waitForSelector('#review:visible')
+    await move(3,-1)
+    await p.waitForFunction(()=>document.querySelectorAll('.channel output')[1].textContent==='2000')
+    await move(3,0)
     await p.click('#save')
     await p.waitForSelector('#start:enabled')
-    assert.equal(await p.textContent('#source'),'USB RADIO')
+    assert.equal(await p.textContent('#source'),'GAMEPAD')
+    await p.reload()
+    await p.waitForSelector('#start:enabled')
+    assert.equal(await p.textContent('#source'),'GAMEPAD')
     await p.click('#start')
+    await button(9,1)
+    await p.waitForSelector('#resume:visible',{timeout:5000})
+    await button(9,0)
+    await p.waitForTimeout(450)
+    await button(9,1)
+    await p.waitForSelector('#pause',{state:'hidden',timeout:5000})
+    await button(9,0)
     await p.evaluate(()=>{window.simRadio.axes[1]=-.14;window.simRadio.buttons[0].value=1})
     await p.waitForTimeout(300)
     await p.evaluate(()=>window.disconnectRadio())

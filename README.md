@@ -18,6 +18,8 @@ Setup downloads Zig 0.13.0 to .tools and a [pinned FPVsim checkout](https://gith
 
 ## First flight
 
+Choose **Bot aim** on the home screen. Standard is the default. Relaxed gives you more time to dodge and Sharp tracks moving targets more closely. The setting is saved locally and affects bots on both teams. Your flight controller, throws and trajectory preview stay the same.
+
 Every kickoff gives you a new starting position. Fly forward with W. The center pilot races for gold and the two wings have a violet bludgeon approaching in their lane. Face the gold ball as you fly into it, then ease back on pitch to line up the orange ring. Hold Space or the mapped throw switch to charge for up to one second, then release. Cyan dots show teammate movement for roughly the next second. An orange arc warns of a closing opponent.
 
 The white reticle follows the camera. The gold ball starts 82 cm underneath the drone, inherits 65% of its velocity and leaves along the camera axis. A climb can send it above the reticle. A full-power level throw uses backspin to fly nearly flat at first. Bank to bend the shot toward the top of your camera image, or fly inverted to dip it. The spin is fixed on release.
@@ -59,6 +61,7 @@ The simulator arms automatically in midair. Actual rates start at 200 center, 54
 - The 1.35 m catch radius uses swept motion. A shot into the rear of a drone deflects. Catch direction follows the aircraft nose independently of camera tilt. A closing speed of 2 m/s transfers possession after a brief protection period. The previous owner must wait a second and separate by over 3.5 m before tackling back.
 - Drone collisions at 1.5 m/s closing speed or higher briefly interrupt control on both sides. A direct off-ball ram at 8 m/s or faster, with at least 7 m/s closing speed and a clear attacker, disables the rival for one second. A short immunity window prevents chain stuns.
 - Bots choose wide runs, inside cuts, passing support or a keeper screen on possession changes. They vary the side, altitude, passing time, shot placement and keeper depth. Each kickoff shuffles pilot lanes, varies starting depth and lateral offsets, and staggers the bots' first shots. The center lane shifts up to 2.5 m to either side.
+- Bots pick an aim offset when winding up and take time to track the shot. Gold shots get harder with distance, lateral movement and nearby defenders. Bludgeon accuracy depends on range, target motion and how well the bot estimates the lead. The displayed aim reflects these effects before release. A late dodge can beat the shot.
 - Five bludgeons drift without gravity. Four approach the wings from 8–10 m ahead and one crosses high over midfield. They launch at 48–90 m/s, stay armed for two seconds or until a post-bounce hit, then become pickups again. Their mass is four times the gold ball's in a collision. Destroyed drones drop their payload and return at spawn after three seconds or at the next kickoff.
 - The human flight adapter scales translation by 1.38 when empty and 1.2 with the gold ball. Downward acceleration increases by 22% when lift falls short. A catch transfers 9.5% of relative velocity, capped at 4 m/s, plus a short downward bump. A harder interception increases the load for one second. Normal gold load adds 18% mass, 85% drag area, 44% rotor drag and 7% inertia. A bludgeon applies one fifth of those penalties. Assisted sprint tests reach about 20.7 m/s empty, 19.0 with a bludgeon and 14.0 carrying gold.
 - The charge sets launch speed from 12 to 38 m/s along the camera axis. The ball inherits 65% of drone velocity. The former thrower cannot recatch for 0.4 s.
@@ -76,13 +79,13 @@ Hold Tab during play or pause to see all six pilots. Points carry across kickoff
 | Complete the pass leading to a teammate's goal | 25 |
 | Shoot on target | 10 |
 
-Shot accuracy is the fraction of attempts predicted to score within three seconds of release. Attempts count throws or strikes that reach the attacking goal plane in the prediction, excluding intended bot passes that miss the opening. A scoring shot can earn both bonuses. Save percentage is the fraction of the other team's on-target shots that this pilot personally stopped. A deflection that stays on course earns no save. Own goals count for the opposing team without a personal scoring bonus.
+Shot accuracy is the fraction of attempts predicted to score within three seconds of release. Every deliberate bot shot counts, including short shots and rim hits. Bot passes count only if projected to score. Human throws count when they reach the attacking goal plane or approach within roughly 5.5 m of the goal center. Bludgeon redirects count when they send gold to the goal plane. A scoring shot can earn both bonuses. Save percentage is the fraction of the other team's on-target shots that this pilot personally stopped. A deflection that stays on course earns no save. Own goals count for the opposing team without a personal scoring bonus.
 
 ## Architecture
 
 [core/arena.h](core/arena.h) is the C boundary for one match. [core/arena.cpp](core/arena.cpp) contains the fixed-step match, bots, interactions, trajectory prediction and scoring. It has no browser or rendering dependency. The same source builds to standalone WebAssembly and a native library. A Unity client can call the C exports with P/Invoke. Use sequential 32-bit floats, a C calling convention and a native pointer to the match. The host owns the simulation clock.
 
-1. Call `arena_reset_seeded(mask, seed)` with a fresh seed for each match. Reuse a seed and inputs to replay. The original `arena_reset(mask)` selects seed 1. Each set bit chooses an externally flown pilot, with slots 0–2 blue and 3–5 orange. The worker uses mask 1. Mask 0 runs six bots.
+1. Call `arena_reset_seeded(mask, seed)` with a fresh seed for each match. The original `arena_reset(mask)` selects seed 1. Each set bit chooses an externally flown pilot, with slots 0–2 blue and 3–5 orange. The worker uses mask 1. Mask 0 runs six bots. After reset, call `arena_set_bot_aim(level)` for Relaxed (0), Standard (1, default) or Sharp (2). Reuse the seed, level and inputs to replay.
 2. At 250 Hz, take the last corrected position, velocity and load for each external pilot. Skip flight during restart, stun, bump and respawn timers. Otherwise run the flight adapter for 4 ms. Write the resulting position, velocity, unit optical axis and throw switch into the slot. Supply the body nose in `facing` and camera up with `arena_set_up`. Use `arena_shot` to predict a gold release. Positions use north/east/up, metres and seconds.
 3. Call `arena_step()` exactly once. Read the corrected snapshot before advancing the next interval. ABI v5 has 290 floats. The first 233 retain the v4 layout. The remaining fields track knockouts per shot, pilot stats, starting lanes, kickoff age and goal credit. See [the JS offsets](web/match.js). Use `arena_aim` for the unobstructed sight line up to the first arena surface. Reset aircraft orientation at kickoff or respawn. Render snapshots independently.
 4. For network play, place the single match authority on a server. Pilot slots are ready for other flight adapters. Transport, validation, prediction and reconciliation are future work.
@@ -94,6 +97,7 @@ The five bots use a reduced acceleration and velocity model with shared possessi
 ## Verification
 
 - `npm test` builds and runs the match and real SITL tests.
+- After building, `node scripts/bot-bench.mjs` runs 32 seeded six-bot matches per aim level. Supply a positive match count for a shorter or longer comparison. The report separates charged gold throws from redirects and counts a multi-knockout bludgeon as one successful throw.
 - `node scripts/build.mjs --native` also builds the shared library under build/ and runs a native match check. The first native compilation may take several minutes.
 - With the server running, `node scripts/smoke.mjs` launches headless Edge, exercises keyboard play, checks a synthetic USB controller and saves screenshots under build/. Set BROWSER to chrome to use an installed Chrome instead. Match PORT to the running server.
 

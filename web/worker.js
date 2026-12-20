@@ -72,6 +72,7 @@ onmessage=async({data})=>{
         postMessage({ready:true})
         break
       case 'play':
+        core.arena_set_bot_aim(data.botAim??1)
         input=data.input
         last=performance.now()
         accumulator=0

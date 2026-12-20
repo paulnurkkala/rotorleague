@@ -19,7 +19,10 @@
 <section id="hero">
 <div class="kicker"><span></span> FPV DRONE SPORT </div>
 <h1>ROTOR<br><em>LEAGUE</em></h1>
-<div class="match"><b>3v3 Arena</b><span>•</span> 5 min <span>•</span> Bot match</div>
+<div class="match"><b>3v3 Arena</b><span>•</span> 5 min <span>•</span>
+<label>Bot aim <select id="botAim" title="Aim and reaction time for both teams">
+  <option value="0">Relaxed</option><option value="1" selected>Standard</option><option value="2">Sharp</option>
+</select></label></div>
 <div class="actions"><button class="primary" id="start" disabled>Start match <svg viewBox="0 0 24 24"><path d="m5 4 8 8-8 8m8-16 8 8-8 8"/></svg></button>
 <button class="secondary" id="controls"><svg viewBox="0 0 24 24"><path d="M3 8h4m5 0h9M3 16h10m5 0h3"/><circle cx="9.5" cy="8" r="2.5"/><circle cx="15.5" cy="16" r="2.5"/></svg>Controls</button></div>
 <p id="notice">Initializing flight controller…</p>

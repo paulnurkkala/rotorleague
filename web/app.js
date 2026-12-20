@@ -7,6 +7,10 @@ import {configure,sticks,key,clearKeys,refreshMeters,pilot,adjustTilt} from './c
 import {hud} from './hud.js'
 
 const $=s=>document.getElementById(s)
+const botAim=$('botAim')
+const savedAim=localStorage.getItem('rotor-bot-aim')
+if(['0','1','2'].includes(savedAim))botAim.value=savedAim
+botAim.onchange=()=>localStorage.setItem('rotor-bot-aim',botAim.value)
 const renderer=new T.WebGLRenderer({canvas:$('view'),antialias:true,powerPreference:'high-performance'})
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.05,750)
 const showroom=new T.Scene(),portrait=new T.PerspectiveCamera(38,1,.02,50)
@@ -120,7 +124,7 @@ function play(){
   wasPause=!!input.pause
   clearKeys()
   lastInput=''
-  send('play',{input})
+  send('play',{input,botAim:Number(botAim.value)})
   tone(340)
 }
 function pause(ended=false){

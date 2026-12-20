@@ -21,6 +21,14 @@ struct BludgeonFlight {
 };
 BludgeonFlight flights[5];
 float weaponCharge[6];
+// Each wind-up gets a repeatable aiming error. The visible sight is the
+// actual release direction, including the bot's tracking delay.
+struct BotAim {
+  float horizontal,vertical,lead;
+  Vec tracked;
+};
+BotAim sights[6];
+float aimSpread,aimDelay;
 bool tangled[6][6];
 Vec cameraUp[6],spin;
 float plannedCharge;
@@ -73,11 +81,21 @@ Vec limit(Vec a,float v){return length(a)>v?unit(a)*v:a;}
 float sign(int i){return i<3?1.f:-1.f;}
 bool bot(int i){return !(external&(1u<<i));}
 bool unavailable(int i){return game.respawn[i]||game.stun[i];}
+void acquire(int i){
+  sights[i]={pick(-1,1),pick(-1,1),pick(.72f,1.08f),{}};
+}
+Vec track(int i,Vec desired){
+  Vec& last=sights[i].tracked;
+  Vec target=unit(desired);
+  last=length(last)<.5f?target:unit(last+(target-last)*(dt/(aimDelay+dt)));
+  return last;
+}
 int held(int i){
   for(int k=0;k<5;k++)if(game.bludgeons[k].owner==i)return k;
   return -1;
 }
 void spawn(int i){
+  sights[i]={};
   game.pilots[i]={starts[i],{}, {sign(i),0,0},0,0,0,5,0};
   previous[i]=starts[i];
   cameraUp[i]={0,0,1};
@@ -110,6 +128,7 @@ void kickoff(){
   for(int i=0;i<6;i++)openingCharge[i]=int(pick(580,1020));
   game.owner=thrower=lastCarrier=-1;
   shooter=assistant=-1;
+  plannedCharge=0;
   onTarget=false;
   game.scorer=game.assister=-1;
   immune=lock=0;
@@ -273,11 +292,22 @@ Shot predict(Vec pos,Vec v,Vec rotation,float side){
   }
   return shot;
 }
-void strike(int i,bool pass=false){
+enum Intent { Redirect, ManualThrow, GoalShot, Pass };
+void strike(int i,Intent intent=Redirect){
   shooter=i;
   Shot path=predict(game.ball,game.velocity,spin,sign(i));
   onTarget=path.scores;
-  if(onTarget||(!pass&&path.reaches))game.stats[i].shots++;
+  // Intent is known for bot shots, including those stopped by the rim.
+  // For human throws also recognize a near miss that falls just short.
+  bool attempt=intent==GoalShot||(intent!=Pass&&path.reaches);
+  if(intent==ManualThrow&&!attempt){
+    Vec goal={sign(i)*game.goalX,0,game.goalZ};
+    for(Vec sample:path.path)if(length(sample-goal)<minf(length(game.ball-goal),game.goalR+radius+rim)){
+      attempt=true;
+      break;
+    }
+  }
+  if(onTarget||attempt)game.stats[i].shots++;
   if(onTarget){
     game.stats[i].onTarget++;
     game.stats[i].points+=targetPoints;
@@ -332,7 +362,8 @@ void ballStep(){
     game.releasePower=p.charge;
     game.releasePos=game.ball;
     spin=backspin(int(game.owner));
-    strike(int(game.owner),receiver>=0);
+    int slot=int(game.owner);
+    strike(slot,!bot(slot)?ManualThrow:(receiver>=0?Pass:GoalShot));
     if(receiver>=0)passTicks=200;
     thrower=int(game.owner);
     lock=100;
@@ -652,8 +683,10 @@ void ai(int i,int chaser,int mark){
     // Look for an outlet before shooting. If covered, move laterally to
     // open a lane rather than firing straight into a nearby opponent.
     bool blocked=false;
+    float pressure=0;
     for(int k=0;k<6;k++)if(sign(k)!=side&&!unavailable(k)){
       Vec gap=game.pilots[k].pos-p.pos;
+      pressure=maxf(pressure,1-length(gap)/11);
       if(length(gap)<5&&dot(gap,aim)>0){
         blocked=true;
         target.y=gap.y>0?-8.f:8.f;
@@ -661,11 +694,20 @@ void ai(int i,int chaser,int mark){
       }
     }
     bool shoot=dist<plan.range&&p.pos.z>game.goalZ-9&&(!wantsPass||p.caught>.9f);
-    if(!plannedCharge&&((shoot&&(!blocked||p.caught>2))||receiver>=0))
+    if(!plannedCharge&&((shoot&&(!blocked||p.caught>2))||receiver>=0)){
       plannedCharge=clamp((dist-4)/30,.34f,.9f);
+      acquire(i);
+    }
     // Iterate on time to intercept. The ball loses speed to drag, while
     // a receiver can continue carrying its velocity into the catch.
     Vec offset=(receiver>=0?game.pilots[receiver].pos:goal)-socket(p);
+    const bool shooting=plannedCharge&&receiver<0;
+    if(shooting){
+      const BotAim& sight=sights[i];
+      float lateral=length(cross(p.vel,unit(offset)));
+      float spread=aimSpread*dist*(.124f+.0065f*lateral+.113f*pressure);
+      offset=offset+Vec{0,sight.horizontal,sight.vertical}*spread;
+    }
     Vec lead=receiver>=0?game.pilots[receiver].vel:Vec{};
     float speed=12+26*plannedCharge;
     float t=dist/speed;
@@ -677,7 +719,7 @@ void ai(int i,int chaser,int mark){
         *(.5f*t*t*plannedCharge*spinLift/(38*1.20f));
       t=clamp(t+(length(aim)-speed*travel)/speed,.075f,1.6f);
     }
-    p.aim=unit(aim);
+    p.aim=shooting?track(i,aim):unit(aim);
     p.hold=p.charge<plannedCharge||(plannedCharge&&blocked&&p.caught<1.5f);
   }else if(opening){
     target=game.bludgeons[pickup].pos;
@@ -736,12 +778,21 @@ void ai(int i,int chaser,int mark){
         float rank=length(game.pilots[j].pos-p.pos)-(j==game.owner?25.f:0.f);
         if(rank<best){best=rank;targetId=j;}
       }
+      if(targetId>=0)acquire(i);
     }
     if(targetId>=0){
       const Pilot& enemy=game.pilots[targetId];
       Vec gap=enemy.pos-p.pos;
-      float lead=length(gap)/bludgeonSpeed(weaponCharge[i]);
-      p.aim=unit(gap+enemy.vel*(lead*.86f));
+      const BotAim& sight=sights[i];
+      const float distance=length(gap);
+      float lead=distance/bludgeonSpeed(weaponCharge[i]);
+      Vec direction=unit(gap);
+      Vec right=unit(cross(direction,direction.z*direction.z<.98f?Vec{0,0,1}:Vec{0,1,0}));
+      Vec up=cross(right,direction);
+      float crossing=length(cross(enemy.vel,direction));
+      float spread=aimSpread*distance*(.018f+.00035f*distance+.0008f*crossing);
+      Vec offset=(right*sight.horizontal+up*sight.vertical)*spread;
+      p.aim=track(i,gap+enemy.vel*(lead*sight.lead)+offset);
       p.hold=p.charge<weaponCharge[i]||dot(game.facing[i],p.aim)<.95f;
     }
   }else if(held(i)<0&&!opening&&game.owner!=i&&i!=chaser&&i!=receiver&&i%3!=2&&mark<0&&plan.run==Wing){
@@ -778,7 +829,12 @@ void ai(int i,int chaser,int mark){
 }
 }
 RL Match* arena_reset(unsigned mask){return arena_reset_seeded(mask,1);}
+RL void arena_set_bot_aim(int level){
+  aimSpread=level==0 ? 1.35f : level==2 ? .52f : 1.f;
+  aimDelay=level==0 ? .125f : level==2 ? .045f : .075f;
+}
 RL Match* arena_reset_seeded(unsigned mask,unsigned seed){
+  arena_set_bot_aim(1);
   rng=seed;
   lastClear[0]=lastClear[1]=-3000;
   game={};

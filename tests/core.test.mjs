@@ -495,6 +495,71 @@ test('bot with an open teammate passes before shooting',()=>{
   assert.equal(s[3],1)
   for(let i=0;i<500&&s[3]!==0;i++)run()
   assert.equal(s[3],0)
+  assert.equal(pilotStats(s,1).attempts,0)
+})
+test('bot aim depends on range, pressure and selected level, with no release-time dice roll',()=>{
+  const {c,s,p,run}=setup(62,true)
+  function drill(level,distance,pressured){
+    let shots=0,hits=0
+    for(let seed=1;seed<=96;seed++){
+      c.arena_reset_seeded(62,seed)
+      c.arena_set_bot_aim(level)
+      s[kickoffAge]=1500
+      clearLane(s)
+      const pos=[50-distance,0,16.82]
+      if(pressured)s.set([pos[0]-1,3,16],62)
+      p.set(pos)
+      s.set(pos,8)
+      run()
+      assert.equal(s[3],0)
+      p[12]=3
+      // Hold the shooter in a fixed position so each seeded attempt
+      // differs only by its aim, with the same line to goal.
+      for(let i=0;i<250&&s[3]===0;i++){
+        p.set(pos)
+        p.fill(0,3,6)
+        run()
+      }
+      assert.equal(s[141],0)
+      const speed=12+26*s[142]
+      for(let j=0;j<3;j++){
+        const launch=p[6+j]*speed+p[3+j]*.65
+        // The solver advances the ball by 4 ms, including spin and drag.
+        assert.ok(Math.abs(s[11+j]-launch)<.12)
+      }
+      const stats=pilotStats(s,0)
+      hits+=stats.onTarget
+      shots+=stats.attempts
+    }
+    assert.equal(shots,96,'a rim bounce or short attempt must count')
+    return hits
+  }
+  const standard=drill(1,16,true)
+  assert.ok(standard>0&&standard<96)
+  assert.ok(drill(1,8,true)>standard)
+  assert.ok(drill(1,16,false)>standard)
+  assert.ok(drill(0,16,true)<standard)
+  assert.ok(drill(2,16,true)>standard)
+  assert.equal(drill(1,16,true),standard)
+})
+test('a manual shot striking the front of the ring counts as a miss at every bot level',()=>{
+  const shots=[0,1,2].map(level=>{
+    const {c,s,p,run}=setup()
+    c.arena_set_bot_aim(level)
+    clearLane(s)
+    p.set([30,4.5,16.82])
+    s[3]=0
+    p[10]=1
+    const path=new Float32Array(c.memory.buffer,c.arena_shot(0),95)
+    assert.equal(path[93],0)
+    run(200)
+    assert.ok(s[11]<0)
+    assert.equal(pilotStats(s,0).accuracy,'0%')
+    assert.equal(pilotStats(s,0).points,0)
+    return [...s.slice(8,14)]
+  })
+  assert.deepEqual(shots[0],shots[1])
+  assert.deepEqual(shots[1],shots[2])
 })
 test('bots finish a timed match with deterministic outcomes',()=>{
   const simulate=()=>{

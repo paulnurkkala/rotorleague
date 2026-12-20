@@ -1,5 +1,5 @@
 import { createFlight } from './flight.js'
-import {worldSize,respawn,corner,heldWeapon} from './match.js'
+import {worldSize,respawn,corner,knockoutCount,heldWeapon} from './match.js'
 
 const {instance:{exports:core}}=await WebAssembly.instantiateStreaming(fetch('./arena.wasm'))
 const world=new Float32Array(core.memory.buffer,core.arena_reset(1),worldSize)
@@ -14,7 +14,25 @@ function send(){
     preview=shot.slice(0,end*3)
     if(shot[93])sight={pos:shot.slice(90,93),clear:!!shot[94]}
   }
-  postMessage({world,preview,sight,quat:flight.body.quat,tilt:input.tilt,
+  const aims=[]
+  for(let i=1;i<6;i++){
+    const pos=20+14*i
+    if(!world[pos+10])continue
+    const gold=world[3]===i
+    if(!gold&&heldWeapon(world,i)<0)continue
+    const end=new Float32Array(core.memory.buffer,core.arena_aim(i),3).slice()
+    const start=gold?world.slice(8,11):world.slice(pos,pos+3)
+    let path=null,crossing=null
+    if(gold){
+      const shot=new Float32Array(core.memory.buffer,core.arena_shot(i),95)
+      if(shot[94]){
+        crossing=shot.slice(90,93)
+        path=shot.slice(0,(Math.ceil(shot[93]*10)-1)*3)
+      }
+    }
+    aims.push({i,start,end,gold,path,crossing})
+  }
+  postMessage({world,preview,sight,aims,quat:flight.body.quat,tilt:input.tilt,
     rpm:Math.max(...flight.body.motorOmega)*30/Math.PI})
 }
 function update(){
@@ -74,4 +92,4 @@ onmessage=async({data})=>{
   }catch(err){running=false;postMessage({error:String(err)})}
 }
 setInterval(update,2)
-postMessage({dimensions:[...world.slice(14,20),...world.slice(corner)]})
+postMessage({dimensions:[...world.slice(14,20),...world.slice(corner,knockoutCount)]})

@@ -18,13 +18,15 @@ Setup downloads Zig 0.13.0 to .tools and a [pinned FPVsim checkout](https://gith
 
 ## First flight
 
-Hold W at kickoff to reach midfield. Face the gold ball as you fly into it, then ease back on pitch to line up the orange ring. Hold Space or the mapped throw switch to charge for up to one second, then release. Cyan dots show teammate movement for roughly the next second. An orange arc warns of a closing opponent.
+Every kickoff gives you a new starting position. Fly forward with W. The center pilot races for gold and the two wings have a violet bludgeon approaching in their lane. Face the gold ball as you fly into it, then ease back on pitch to line up the orange ring. Hold Space or the mapped throw switch to charge for up to one second, then release. Cyan dots show teammate movement for roughly the next second. An orange arc warns of a closing opponent.
 
 The white reticle follows the camera. The gold ball starts 82 cm underneath the drone, inherits 65% of its velocity and leaves along the camera axis. A climb can send it above the reticle. A full-power level throw uses backspin to fly nearly flat at first. Bank to bend the shot toward the top of your camera image, or fly inverted to dip it. The spin is fixed on release.
 
 The **entire dotted path turns green** for a predicted goal in the next three seconds, even if the goal is off-screen. Try banking off the floor, walls or sloped boards. A diamond marks the projected goal-plane crossing. The prediction accounts for static surfaces and spin. Another drone or bludgeon can change the outcome.
 
-Fly into a **violet bludgeon** while empty to collect it. Use the same charge and release control to fire straight down the crosshair. A rising tone and rotating arcs show charge, then a flash and burst mark release. Fired bludgeons glow pink and knock opponents out for three seconds. They can ricochet or drive the gold ball toward a goal. Friendly drones are safe.
+Fly into a **violet bludgeon** while empty to collect it. Use the same charge and release control to fire straight down the crosshair. A rising tone and rotating arcs show charge, then a flash and burst mark release. Fired bludgeons glow pink and knock opponents out for three seconds. Line up multiple opponents for a collateral kill. The first bounce off arena geometry ends penetration. A banked shot can still take out one opponent. A hit on the carrier knocks gold away based on the impact angle and relative speed. Friendly drones are safe.
+
+While another pilot charges, a dashed gold or violet line shows their aim. A blue reticle indicates a teammate and a red one indicates a rival. For a predicted goal the line follows the curved flight path. Near your own goal a small ring appears for an incoming scoring attempt. The blue dot shows your position relative to the opening, looking downfield. Move it into the gold target to intercept.
 
 | Keyboard | Action |
 | --- | --- |
@@ -34,6 +36,7 @@ Fly into a **violet bludgeon** while empty to collect it. Use the same charge an
 | Left Shift / Left Ctrl | Climb / descend |
 | Space | Hold and release to throw |
 | ↑ / ↓ | Raise or lower camera tilt in flight by one degree, saved automatically |
+| Hold Tab | Show live pilot standings |
 | R | Return to starting position and drop possession |
 | Esc | Pause or resume |
 
@@ -51,15 +54,29 @@ The simulator arms automatically in midair. Actual rates start at 200 center, 54
 
 ## Rules under test
 
-- The cage is 120 × 70 × 48 m. Three flat banks at 22.5°, 45° and 67.5° cut across each corner. Ring centers sit 16 m high, 10 m inside each end. Four 8 × 6 m backboards slope at 45° around each ring. Their centers are 11 m from the goal axis and 1.5 m toward midfield. Only the free gold ball can score, crossing the entire ring in the attacking direction.
+- The cage is 120 × 70 × 48 m. Three flat banks at 22.5°, 45° and 67.5° cut across each corner. Ring centers sit 16 m high, 10 m inside each end. Three 8 × 6 m backboards slope at 45° above and beside each ring. Their centers are 11 m from the goal axis and 1.5 m toward midfield. The floor approach stays open. Only the free gold ball can score, crossing the entire ring in the attacking direction.
 - The ball drops under 3.85 m/s² effective gravity with linear drag of 0.45/s. It starts 7.5 m above goal height at kickoff. A free ball dropped from 20 m reaches the floor in about 4.1 seconds. Wall restitution is 0.85. Full backspin adds up to 5.4 m/s² of lift.
 - The 1.35 m catch radius uses swept motion. A shot into the rear of a drone deflects. Catch direction follows the aircraft nose independently of camera tilt. A closing speed of 2 m/s transfers possession after a brief protection period. The previous owner must wait a second and separate by over 3.5 m before tackling back.
 - Drone collisions at 1.5 m/s closing speed or higher briefly interrupt control on both sides. A direct off-ball ram at 8 m/s or faster, with at least 7 m/s closing speed and a clear attacker, disables the rival for one second. A short immunity window prevents chain stuns.
-- Bots choose wide runs, inside cuts, passing support or a keeper screen on possession changes. They vary the side, altitude, passing time, shot placement and keeper depth. They can also collect and aim bludgeons. The first kickoff stays centered. Later kickoffs move up to 6 m to either side.
-- Five bludgeons drift without gravity, starting at 5–8 m/s. They launch at 48–90 m/s, stay armed for two seconds or until hitting a rival, then become pickups again. Their mass is four times the gold ball's in a collision. Destroyed drones drop their payload and return at spawn after three seconds or at the next kickoff.
+- Bots choose wide runs, inside cuts, passing support or a keeper screen on possession changes. They vary the side, altitude, passing time, shot placement and keeper depth. Each kickoff shuffles pilot lanes, varies starting depth and lateral offsets, and staggers the bots' first shots. The center lane shifts up to 2.5 m to either side.
+- Five bludgeons drift without gravity. Four approach the wings from 8–10 m ahead and one crosses high over midfield. They launch at 48–90 m/s, stay armed for two seconds or until a post-bounce hit, then become pickups again. Their mass is four times the gold ball's in a collision. Destroyed drones drop their payload and return at spawn after three seconds or at the next kickoff.
 - The human flight adapter scales translation by 1.38 when empty and 1.2 with the gold ball. Downward acceleration increases by 22% when lift falls short. A catch transfers 9.5% of relative velocity, capped at 4 m/s, plus a short downward bump. A harder interception increases the load for one second. Normal gold load adds 18% mass, 85% drag area, 44% rotor drag and 7% inertia. A bludgeon applies one fifth of those penalties. Assisted sprint tests reach about 20.7 m/s empty, 19.0 with a bludgeon and 14.0 carrying gold.
 - The charge sets launch speed from 12 to 38 m/s along the camera axis. The ball inherits 65% of drone velocity. The former thrower cannot recatch for 0.4 s.
 - Later playtest reminder — compare the current charged release with **Option C**, a short toss above the drone followed by a physical strike. Only the charged release is active.
+
+## Pilot points
+
+Hold Tab during play or pause to see all six pilots. Points carry across kickoffs. Team goals decide the match.
+
+| Play | Points |
+| --- | ---: |
+| Score a goal | 100 |
+| Stop a goal-bound shot with a catch, deflection or bludgeon | 80 |
+| Knock out an opponent with a bludgeon | 40 per opponent |
+| Complete the pass leading to a teammate's goal | 25 |
+| Shoot on target | 10 |
+
+Shot accuracy is the fraction of attempts predicted to score within three seconds of release. Attempts count throws or strikes that reach the attacking goal plane in the prediction, excluding intended bot passes that miss the opening. A scoring shot can earn both bonuses. Save percentage is the fraction of the other team's on-target shots that this pilot personally stopped. A deflection that stays on course earns no save. Own goals count for the opposing team without a personal scoring bonus.
 
 ## Architecture
 
@@ -67,7 +84,7 @@ The simulator arms automatically in midair. Actual rates start at 200 center, 54
 
 1. Call `arena_reset_seeded(mask, seed)` with a fresh seed for each match. Reuse a seed and inputs to replay. The original `arena_reset(mask)` selects seed 1. Each set bit chooses an externally flown pilot, with slots 0–2 blue and 3–5 orange. The worker uses mask 1. Mask 0 runs six bots.
 2. At 250 Hz, take the last corrected position, velocity and load for each external pilot. Skip flight during restart, stun, bump and respawn timers. Otherwise run the flight adapter for 4 ms. Write the resulting position, velocity, unit optical axis and throw switch into the slot. Supply the body nose in `facing` and camera up with `arena_set_up`. Use `arena_shot` to predict a gold release. Positions use north/east/up, metres and seconds.
-3. Call `arena_step()` exactly once. Read the corrected snapshot before advancing the next interval. ABI v4 has 233 floats. The first 116 retain the v2 layout. The remainder holds bump timers, nose vectors, gold release data, five bludgeons, respawn timers, attacker IDs and arena geometry. See [the JS offsets](web/match.js). Reset aircraft orientation at kickoff or respawn. Render snapshots independently.
+3. Call `arena_step()` exactly once. Read the corrected snapshot before advancing the next interval. ABI v5 has 290 floats. The first 233 retain the v4 layout. The remaining fields track knockouts per shot, pilot stats, starting lanes, kickoff age and goal credit. See [the JS offsets](web/match.js). Use `arena_aim` for the unobstructed sight line up to the first arena surface. Reset aircraft orientation at kickoff or respawn. Render snapshots independently.
 4. For network play, place the single match authority on a server. Pilot slots are ready for other flight adapters. Transport, validation, prediction and reconciliation are future work.
 
 The browser host runs [FPVsim's Pro Spec profile](https://github.com/protocol113/FPVsim/blob/913b5eebfc1a7bdfc7b37396b7067ea1f25b98e2/sim/src/physics/aircraft-components.ts) and Betaflight SITL in a worker at 8 kHz, 32 steps per match tick. A virtual 500 Hz receiver feeds the firmware. The 13k target applies to average RPM. A collective motor voltage limit backs up the firmware and leaves individual motors headroom for corrections. The simulator tune in web/flight.js is specific to this model. The 1.2 kg 7-inch 6S build follows [MultiGP's class specifications](https://www.multigp.com/class-specifications/) and the [IO26 Pro Spec 13K format](https://www.multigp.com/io26/race-formats/). The aircraft is an engineering baseline. The shipped SITL firmware has not been verified as the event KAACK build.

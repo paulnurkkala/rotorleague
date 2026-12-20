@@ -193,6 +193,7 @@ export function arena(scene,dims){
     const frame=solid(0x202737),trim=flat(color),stripe=flat(0xfff5dc)
     const face=new T.MeshBasicMaterial({color,transparent:true,opacity:.28,depthWrite:false})
     for(let i=0;i<4;i++){
+      if(i===2)continue // leave the floor approach open
       const pivot=group(stadium,0,gz,side*(gx-inset))
       pivot.rotation.z=i*Math.PI/2
       const board=group(pivot,0,offset,0)

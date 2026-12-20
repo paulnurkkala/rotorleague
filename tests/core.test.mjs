@@ -1,19 +1,168 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {worldSize,weaponOffset,weaponCount,respawn,killer} from '../web/match.js'
+import {worldSize,weaponOffset,weaponCount,respawn,killer,knockoutCount,latestKnockout,
+  lane,kickoffAge,scorer,assister,pilotStats} from '../web/match.js'
 const module=new WebAssembly.Module(readFileSync('public/arena.wasm'))
-function setup(mask=63){
+function setup(mask=63,opening=false){
   const c=new WebAssembly.Instance(module).exports
   const s=new Float32Array(c.memory.buffer,c.arena_reset(mask),worldSize)
   const p=s.subarray(20,34)
   const run=(n=1)=>{for(let i=0;i<n;i++)c.arena_step()}
-  return {c,s,p,run}
+  const spawn3=s.slice(62,65)
+  if(!opening)positionForPlay(s,run)
+  return {c,s,p,run,spawn3}
+}
+function positionForPlay(s,run){
+  // Isolate contact fixtures from the randomized opening formation.
+  s[kickoffAge]=1500
+  for(let i=0;i<6;i++){
+    const side=i<3?1:-1
+    s.set([side*(i%3===2?-44:-23),side*[0,16,-7][i%3],16,0,0,0],20+14*i)
+  }
+  for(let i=0;i<weaponCount;i++)s.set([-37,i*3,30,0,0,0],weaponOffset(i))
+  run()
 }
 function clearLane(s){
   for(let i=1;i<6;i++)s.set([-44,i*3,18],20+14*i)
   for(let i=0;i<weaponCount;i++)s.set([-37,i*3,30,0,0,0],weaponOffset(i))
 }
+test('seeded openings rotate roles, leave gold to the centers and feed all four wings',()=>{
+  const {s,c,run}=setup(0,true)
+  const roles=new Set(),depths=new Set(),offsets=new Set()
+  for(let seed=1;seed<=24;seed++){
+    c.arena_reset_seeded(0,seed)
+    roles.add(s[lane]);depths.add(s[20]);offsets.add(s[21])
+    for(const team of [0,3])assert.deepEqual([...s.slice(lane+team,lane+team+3)].sort(),[-1,0,1])
+    const pickups=new Set()
+    for(let i=0;i<900&&s[3]<0;i++){
+      run()
+      for(let k=0;k<4;k++){
+        const owner=s[weaponOffset(k)+6]
+        if(owner>=0)pickups.add(owner)
+      }
+    }
+    assert.equal(pickups.size,4)
+    assert.ok([...pickups].every(i=>s[lane+i]!==0))
+    assert.ok(s[3]>=0&&s[lane+s[3]]===0)
+    assert.ok(s.slice(respawn,respawn+6).every(t=>t===0))
+  }
+  assert.equal(roles.size,3)
+  assert.ok(depths.size>20&&offsets.size>20)
+})
+test('the lower bank is open and the top and side boards still block aim',()=>{
+  const {s,c,p}=setup()
+  for(const [y,z,open] of [[0,5,true],[0,27,false],[11,16,false],[-11,16,false]]){
+    p.set([25,y,z,0,0,0,1,0,0])
+    const end=new Float32Array(c.memory.buffer,c.arena_aim(0),3)
+    assert.ok(open?end[0]>59:end[0]<49)
+  }
+})
+test('a direct shot can knock out two rivals in one tick, awarding one collateral and two KOs',()=>{
+  const {s,run}=setup()
+  clearLane(s)
+  s.set([1,-.7,16],62)
+  s.set([1,.7,16],76)
+  run()
+  const b=weaponOffset(0)
+  s.set([0,0,16,90,0,0,-1,500,0],b)
+  run()
+  assert.equal(s[respawn+3],750)
+  assert.equal(s[respawn+4],750)
+  assert.equal(s[knockoutCount+latestKnockout(s)],2)
+  assert.equal(pilotStats(s,0).knockouts,2)
+  assert.equal(pilotStats(s,0).points,80)
+  run(15)
+  assert.equal(s[b+3],90)
+  assert.equal(pilotStats(s,0).points,80)
+})
+test('one bludgeon passes through a carrier and a second opponent downrange',()=>{
+  const {s,run}=setup()
+  clearLane(s)
+  s.set([0,0,16],62)
+  s.set([9,0,16],76)
+  s[3]=3
+  run()
+  const b=weaponOffset(0)
+  s.set([-2,0,16,85,0,0,-1,500,0],b)
+  run(36)
+  assert.ok(s[respawn+3]>0&&s[respawn+4]>0)
+  assert.equal(s[b+3],85)
+  assert.equal(s[knockoutCount+4],2)
+  assert.ok(s[8]>4&&s[10]<15)
+})
+test('after a wall bank only the first rival is destroyed',()=>{
+  const {s,run}=setup()
+  clearLane(s)
+  s.set([54,0,16],62)
+  s.set([49,0,16],76)
+  run()
+  const b=weaponOffset(0)
+  s.set([59.4,0,16,90,0,0,-1,500,0],b)
+  run(40)
+  assert.ok(s[respawn+3]>0)
+  assert.equal(s[respawn+4],0)
+  assert.equal(s[b+7],0)
+  assert.equal(pilotStats(s,0).knockouts,1)
+})
+test('a catch or a deflection stopping a predicted goal earns one save',()=>{
+  for(const face of [-1,1]){
+    const {s,p,run}=setup()
+    clearLane(s)
+    p.set([25,0,16])
+    s.set([40,0,16],62)
+    s[131]=face
+    run()
+    s[3]=0
+    p[10]=1
+    run(180)
+    assert.equal(pilotStats(s,0).points,10)
+    assert.equal(pilotStats(s,0).accuracy,'100%')
+    assert.equal(pilotStats(s,3).points,80)
+    assert.equal(pilotStats(s,3).saves,1)
+    assert.equal(pilotStats(s,3).saveShare,'100%')
+    assert.equal(s[3],face===-1?3:-1)
+    assert.equal(s[1],0)
+  }
+})
+test('a wide shot and an ordinary catch earn no shooting or save points',()=>{
+  const {s,p,run}=setup()
+  clearLane(s)
+  p.set([25,17,16])
+  s.set([40,17,16],62)
+  run()
+  s[3]=0
+  p[10]=1
+  run(180)
+  assert.equal(s[3],3)
+  assert.equal(pilotStats(s,0).accuracy,'0%')
+  assert.equal(pilotStats(s,0).points,0)
+  assert.equal(pilotStats(s,3).saves,0)
+})
+test('a pass followed by a goal gives separate credit that survives kickoff',()=>{
+  const {s,p,run}=setup()
+  clearLane(s)
+  p.set([12,0,16])
+  p[8]=.12
+  s.set([24,0,16],34)
+  s[125]=-1
+  run()
+  s[3]=0
+  p[10]=.3
+  for(let i=0;i<230&&s[3]!==1;i++)run()
+  assert.equal(s[3],1)
+  s[44]=1
+  for(let i=0;i<350&&!s[4];i++)run()
+  assert.equal(s[1],1)
+  assert.equal(s[scorer],1)
+  assert.equal(s[assister],0)
+  assert.equal(pilotStats(s,1).points,110)
+  assert.equal(pilotStats(s,0).points,25)
+  run(500)
+  assert.equal(pilotStats(s,1).goals,1)
+  assert.equal(pilotStats(s,0).assists,1)
+  assert.equal(s[scorer],-1)
+})
 test('three distinct bank angles reflect the ball in each corner',()=>{
   for(const x of [-1,1])for(const y of [-1,1])for(const angle of [22.5,45,67.5]){
     const {s,run}=setup()
@@ -47,7 +196,7 @@ test('predicted floor, wall and 45-degree board banks score on the indicated tic
   }
 })
 test('five seeded pickups fly without gravity and bank off the cage',()=>{
-  const {s,c,run}=setup()
+  const {s,c,run}=setup(63,true)
   const paths=[]
   for(let i=0;i<5;i++){
     const b=weaponOffset(i)
@@ -65,7 +214,7 @@ test('five seeded pickups fly without gravity and bank off the cage',()=>{
   assert.deepEqual([...s.slice(b+3,b+6)],[-5,0,-4])
 })
 test('a charged bludgeon crosses friendly space, destroys a carrier and forces a timed respawn',()=>{
-  const {s,c,p,run}=setup()
+  const {s,c,p,run,spawn3}=setup()
   const b=weaponOffset(0)
   clearLane(s)
   s.set([-23,0,16,0,0,0],b)
@@ -89,13 +238,17 @@ test('a charged bludgeon crosses friendly space, destroys a carrier and forces a
   assert.equal(s[respawn+3],750)
   assert.equal(s[killer+3],0)
   assert.equal(s[3],-1)
-  assert.equal(s[b+7],0)
+  assert.ok(s[b+7]>0)
+  assert.ok(s[11]>40&&s[13]<-8)
   c.arena_recover(3)
-  run(749)
+  run(25)
+  assert.ok(s[8]>24&&s[10]<14)
+  assert.equal(s[b+3],90,'no second impulse from the released ball')
+  run(724)
   assert.equal(s[respawn+3],1)
   run()
   assert.equal(s[respawn+3],0)
-  assert.ok(s.slice(62,68).every((v,j)=>v===[23,0,16,0,0,0][j]))
+  assert.deepEqual(s.slice(62,65),spawn3)
 })
 test('bludgeons transfer a heavy normal impulse without changing tangential velocity',()=>{
   const {s,run}=setup()
@@ -310,6 +463,7 @@ test('a seeded attack can screen the keeper, go wide, cut inside or trail the pi
   const {c,s,run}=setup(61)
   function play(seed){
     c.arena_reset_seeded(61,seed)
+    positionForPlay(s,run)
     run(190)
     s.set([22,0,16],20)
     s.set([31,0,16,0,0,0],34)
@@ -344,7 +498,7 @@ test('bot with an open teammate passes before shooting',()=>{
 })
 test('bots finish a timed match with deterministic outcomes',()=>{
   const simulate=()=>{
-    const {s,run}=setup(1)
+    const {s,run}=setup(1,true)
     run(125000)
     assert.ok(s[5]>=0)
     assert.ok(s[1]+s[2]>0)

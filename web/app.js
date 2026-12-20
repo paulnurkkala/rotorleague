@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {arena} from './arena.js'
 import {racer,rival,orb,glow,blue,orange,bludgeon,explosion} from './models.js'
-import {weaponCount,weaponOffset,respawn,respawnTicks,heldWeapon} from './match.js'
+import {weaponCount,weaponOffset,respawn,respawnTicks,heldWeapon,names,pilotStats,statsOffset} from './match.js'
 import {shotSound} from './shot-fx.js'
 import {configure,sticks,key,clearKeys,refreshMeters,pilot,adjustTilt} from './controls.js'
 import {hud} from './hud.js'
@@ -29,6 +29,20 @@ let frame,mode='menu',ready=false,cage
 let sound=true,audio,motor,gain,shots,lastInput=''
 let wasRecover=false,wasPause=false
 let tiltUntil=0
+let award=null,boardUpdate=0
+function standings(element){
+  const rows=names.map((name,i)=>{
+    const a=pilotStats(frame.world,i)
+    return `<tr class="${i<3?'blue':'orange'}${i===0?' me':''}"><td>${name}</td><td>${a.points}</td>
+      <td>${a.goals}</td><td>${a.assists}</td><td>${a.onTarget}/${a.attempts} <small>${a.accuracy}</small></td>
+      <td>${a.saves} <small>${a.saveShare}</small></td><td>${a.knockouts}</td></tr>`
+  })
+  element.innerHTML=`<table class="standings">
+    <caption>Shot % shows accuracy. Save % shows how many of the other team's shots on target you stopped.<br>
+    Goal +100 · Save +80 · Knockout +40 · Assist +25 · On target +10</caption>
+    <thead><tr><th>Pilot</th><th>Pts</th><th>Goals</th><th>Assists</th><th>On target</th><th>Saves</th><th>KOs</th></tr></thead>
+    <tbody>${rows.join('')}</tbody></table>`
+}
 function tone(freq,duration=.18){
   if(!audio||!sound)return
   const osc=audio.createOscillator(),vol=audio.createGain()
@@ -50,6 +64,7 @@ function enableAudio(){
 function send(type,props={}){worker.postMessage({type,...props})}
 function init(){
   ready=false
+  award=null
   $('notice').textContent='Initializing flight controller…'
   $('start').disabled=true
   $('controls').disabled=true
@@ -70,6 +85,13 @@ worker.onmessage=({data})=>{
     $('notice').textContent=''
   }else{
     if(mode==='play'&&frame){
+      const s=data.world,prev=frame.world,k=statsOffset(0)
+      const earned=s[k]-prev[k]
+      if(earned>0){
+        const event=s[k+1]>prev[k+1]?'GOAL':s[k+4]>prev[k+4]?'SAVE':s[k+6]>prev[k+6]?'ASSIST':
+          s[k+5]>prev[k+5]?'KNOCKOUT':'ON TARGET'
+        award={text:event+'  +'+earned,until:performance.now()+1450}
+      }
       if(sound)shots.update(data.world,frame.world,camera)
       if(data.world[4]&&!frame.world[4])tone(660,.6)
       else if(frame.world[respawn]&&!data.world[respawn])tone(410,.25)
@@ -104,9 +126,11 @@ function play(){
 function pause(ended=false){
   if(mode!=='play')return
   mode=ended?'end':'pause';send('pause')
+  $('board').hidden=true
+  standings($('summary'))
   shots?.stop()
   $('result').textContent=ended?(frame.world[5]?'Orange wins':'Blue wins'):'Paused'
-  $('tip').textContent=ended?('Blue '+frame.world[1]+'  /  Orange '+frame.world[2]):'Face the gold ball to catch it. Fly into a violet bludgeon to arm it. Hold and release '+(pilot.radio?'your throw switch':'Space')+' to fire either one. Bank to curve gold shots. Bludgeons fly straight and knock rivals out for 3 seconds. ↑ and ↓ adjust tilt. R recovers your drone.'
+  $('tip').textContent=ended?('Blue '+frame.world[1]+'  /  Orange '+frame.world[2]):'Face gold to catch it. Hold and release '+(pilot.radio?'your throw switch':'Space')+' to fire. Violet shots pierce until they bounce. Dashed lines show charging pilots’ aim. Near your ring, match the blue dot to the incoming gold target. ↑ and ↓ adjust tilt. R recovers your drone.'
   $('resume').hidden=ended
   $('pause').showModal()
   clearKeys()
@@ -142,6 +166,10 @@ function poll(){
 window.addEventListener('keydown',e=>{
   if(mode!=='play')return
   e.preventDefault()
+  if(e.code==='Tab'){
+    $('board').hidden=false
+    return
+  }
   if(e.code==='ArrowUp'||e.code==='ArrowDown'){
     adjustTilt(e.code==='ArrowUp'?1:-1)
     tiltUntil=performance.now()+1500
@@ -154,6 +182,7 @@ window.addEventListener('keydown',e=>{
   key(e.code,true);poll()
 })
 window.addEventListener('keyup',e=>{
+  if(e.code==='Tab')$('board').hidden=true
   key(e.code,false)
   if(mode==='play')poll()
 })
@@ -200,6 +229,11 @@ function renderFlight(){
   renderer.render(scene,camera)
   frame.radio=pilot.radio
   frame.showTilt=performance.now()<tiltUntil
+  frame.award=award&&performance.now()<award.until?award.text:null
+  if(!$('board').hidden&&performance.now()>boardUpdate){
+    standings($('board'))
+    boardUpdate=performance.now()+120
+  }
   hud($('hud'),camera,frame)
 }
 function renderHome(t){

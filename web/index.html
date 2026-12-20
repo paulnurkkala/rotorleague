@@ -8,6 +8,7 @@
 <body>
 <canvas id="view"></canvas>
 <canvas id="hud" hidden></canvas>
+<section id="board" hidden aria-label="Pilot standings"></section>
 <main id="home">
 <header>
 <svg class="mark" viewBox="0 0 87 42" aria-label="Rotor League"><path d="M0 3h48l-5 9H16L0 3Zm14 14h26l-4 8h-9zM51 3h12L44 39H32zm15 0h21l-12 9H61zm-8 14h11L61 31h11l-9 8H46z"/></svg>
@@ -34,6 +35,8 @@
 <dl><dt>Pitch forward / back</dt><dd>W &nbsp; S</dd><dt>Roll left / right</dt><dd>A &nbsp; D</dd>
 <dt>Yaw left / right</dt><dd>Q &nbsp; E</dd><dt>Climb / descend</dt><dd>Shift &nbsp; Ctrl</dd>
 <dt>Charge / release throw</dt><dd>Space</dd>
+<dt>Camera tilt</dt><dd>↑ &nbsp; ↓</dd>
+<dt>Show standings</dt><dd>Hold Tab</dd>
 <dt>Recover / pause</dt><dd>R &nbsp; Esc</dd></dl>
 <p>Keyboard uses auto-level and climb assistance. Face the gold ball to catch it and score through the orange ring. Fly into violet bludgeons and fire at rivals to knock them out for 3 seconds.</p>
 </section>
@@ -69,6 +72,6 @@
 <label class="angle">Camera tilt<input id="tilt" type="range" min="0" max="60"><output id="angle"></output></label>
 <p id="error"></p><button class="primary" id="save">Apply controls</button>
 </dialog>
-<dialog id="pause"><h2 id="result">Paused</h2><p id="tip"></p><button class="primary" id="resume">Resume</button><button class="secondary" id="quit">Main menu</button></dialog>
+<dialog id="pause"><h2 id="result">Paused</h2><section id="summary" aria-label="Pilot standings"></section><p id="tip"></p><button class="primary" id="resume">Resume</button><button class="secondary" id="quit">Main menu</button></dialog>
 <script type="module" src="app.js"></script>
 </body></html>

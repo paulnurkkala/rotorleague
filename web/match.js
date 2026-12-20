@@ -1,7 +1,26 @@
 // Float offsets for the match snapshot shared with core/arena.h.
-export const worldSize=233, respawn=216, killer=222, corner=228
+export const worldSize=290, respawn=216, killer=222, corner=228, knockoutCount=233
+export const lane=281,kickoffAge=287,scorer=288,assister=289
+export const names=['YOU','NOVA','GHOST','VIPER','BLAZE','ECHO']
+export const statsOffset=i=>239+i*7
+export function pilotStats(s,i){
+  const k=statsOffset(i),other=i<3?3:0
+  const faced=s[statsOffset(other)+3]+s[statsOffset(other+1)+3]+s[statsOffset(other+2)+3]
+  const rate=(n,total)=>total?Math.round(n/total*100)+'%':'–'
+  return {points:s[k],goals:s[k+1],attempts:s[k+2],onTarget:s[k+3],saves:s[k+4],
+    knockouts:s[k+5],assists:s[k+6],accuracy:rate(s[k+3],s[k+2]),saveShare:rate(s[k+4],faced)}
+}
 export const weaponCount=5, respawnTicks=750
 export const weaponOffset=k=>146+k*14
+export function latestKnockout(s){
+  let latest=-1
+  for(let i=3;i<6;i++){
+    if(s[killer+i]!==0||s[respawn+i]<=respawnTicks-350)continue
+    if(latest<0||s[respawn+i]>s[respawn+latest]||
+      (s[respawn+i]===s[respawn+latest]&&s[knockoutCount+i]>s[knockoutCount+latest]))latest=i
+  }
+  return latest
+}
 export function heldWeapon(s,slot){
   for(let k=0;k<weaponCount;k++){
     const b=weaponOffset(k)

@@ -1,12 +1,64 @@
 import * as T from 'three'
 import {shotGraphics} from './shot-fx.js'
-import {heldWeapon,weaponCount,weaponOffset,respawn,respawnTicks,killer} from './match.js'
-const names=['YOU','NOVA','GHOST','VIPER','BLAZE','ECHO']
+import {heldWeapon,weaponCount,weaponOffset,respawn,respawnTicks,killer,knockoutCount,latestKnockout,
+  names,statsOffset,lane,kickoffAge,scorer,assister} from './match.js'
 const team=['#55ddff','#ff865c']
 const yellow='#ffdf46'
 const v=new T.Vector3()
 const tau=2*Math.PI
 const num=x=>String(x).padStart(2,'0')
+// Clip at a plane just in front of the pilot. A keeper can see the
+// intercept even when the goal itself is behind the FPV camera.
+function drawAim(c,camera,w,h,aim){
+  const {start,end,gold,path,crossing,i}=aim
+  const color=gold?'#ffdf46':'#eb96ff'
+  const ally=i<3
+  const local=(p,k=0)=>new T.Vector3(p[k+1],p[k+2],-p[k]).applyMatrix4(camera.matrixWorldInverse)
+  const pixels=p=>{
+    const projected=p.clone().applyMatrix4(camera.projectionMatrix)
+    return [(1+projected.x)*w/2,(1-projected.y)*h/2]
+  }
+  const points=[local(start)]
+  if(path)for(let k=0;k<path.length;k+=3)points.push(local(path,k))
+  points.push(local(crossing||end))
+  c.save()
+  c.globalAlpha=ally ? .58 : 1
+  c.shadowBlur=0
+  function stroke(width,ink){
+    c.strokeStyle='#100e21bd';c.lineWidth=width+2.5;c.stroke()
+    c.strokeStyle=ink;c.lineWidth=width;c.stroke()
+  }
+  c.setLineDash(gold?[7,5]:[3,5])
+  let target=null
+  c.beginPath()
+  for(let j=1;j<points.length;j++){
+    let a=points[j-1],b=points[j]
+    if(a.z>-3&&b.z>-3)continue
+    if(a.z>-3)a=a.clone().lerp(b,(-3-a.z)/(b.z-a.z))
+    if(b.z>-3)b=b.clone().lerp(a,(-3-b.z)/(a.z-b.z))
+    c.moveTo(...pixels(a))
+    target=pixels(b)
+    c.lineTo(...target)
+  }
+  stroke(crossing?2.6:1.9,color);c.setLineDash([])
+  if(target){
+    const [X,Y]=target
+    const r=crossing?14:9
+    c.translate(X,Y)
+    c.beginPath();c.arc(0,0,r,0,tau);stroke(2.5,ally?team[0]:'#ff634d')
+    c.beginPath()
+    for(let k=0;k<4;k++){
+      c.moveTo(r*.55,0);c.lineTo(r+4,0)
+      c.rotate(Math.PI/2)
+    }
+    stroke(2,color)
+    if(crossing){
+      c.fillStyle=color
+      c.beginPath();c.arc(0,0,3,0,tau);c.fill()
+    }
+  }
+  c.restore()
+}
 export function hud(canvas,camera,data){
   const state=data.world,p=state.subarray(20,34),owner=state[3]
   const armed=heldWeapon(state,0)>=0
@@ -67,6 +119,25 @@ export function hud(canvas,camera,data){
       }
       labels.push([labelX,labelY,40])
       text(label+' '+Math.round(dist)+'m',labelX,labelY,col)
+    }
+  }
+  if(!state[4]&&!state[respawn])for(const aim of data.aims||[]){
+    drawAim(c,camera,w,h,aim)
+    // Viewed from the blue goal looking downfield. This stays fixed
+    // relative to the ring even when the pilot banks or looks away.
+    if(aim.i>=3&&aim.crossing&&Math.hypot(p[0]+state[17],p[1],p[2]-state[18])<16){
+      c.save()
+      const R=Math.min(51,h*.074),scale=R/state[19]
+      c.translate(R+30,h-R-80)
+      dot(0,0,R+7,'#0b1221e6')
+      dot(0,0,R,team[0],true)
+      const dx=p[1]*scale,dy=(state[18]-p[2])*scale
+      const k=Math.max(1,Math.hypot(dx,dy)/R)
+      const tx=aim.crossing[1]*scale,ty=(state[18]-aim.crossing[2])*scale
+      dot(tx,ty,scale*1.35,yellow,true)
+      dot(tx,ty,3,yellow)
+      dot(dx/k,dy/k,5,team[0])
+      c.restore()
     }
   }
   if(owner!==0)marker(state.slice(8,11),'BALL',yellow,true)
@@ -136,8 +207,12 @@ export function hud(canvas,camera,data){
     border.addColorStop(1,'rgba(255,125,56,'+state[116]/108+')')
     c.fillStyle=border;c.fillRect(0,0,w,h)
   }
-  const ko=state.slice(respawn+3,respawn+6).findIndex((t,j)=>t>respawnTicks-350&&state[killer+j+3]===0)
-  if(ko>=0)text('KNOCKOUT   /   '+names[ko+3],x,95,'#f6c6ff','bold 21px Cond')
+  const ko=latestKnockout(state)
+  if(ko>=0){
+    const count=state[knockoutCount+ko]
+    if(count>1)text('COLLATERAL KILL   ×'+count,x,95,'#f6c6ff','italic 900 27px Race')
+    else text('KNOCKOUT   /   '+names[ko],x,95,'#f6c6ff','bold 21px Cond')
+  }
   if(state[104])text('DISABLED  '+(state[104]/250).toFixed(1)+'s',x,y+54,'#ffad8b','bold 22px Cond')
   else if(state.slice(107,110).some((ticks,j)=>ticks>100&&state[113+j]===0))text('BASH',x,y+54,yellow,'bold 20px Cond')
   if(owner===0||armed){
@@ -172,12 +247,21 @@ export function hud(canvas,camera,data){
     text(state[k+1],X,40,'#10182a','bold 27px Cond')
   }
   text(sec?Math.floor(sec/60)+':'+num(sec%60):'OT',x,40,'white','bold 25px Cond')
-  if(state[4])text(state[6]?'ORANGE SCORES':'BLUE SCORES',x,h*.33,'white','italic 900 56px Race')
+  if(state[4]){
+    text(state[6]?'ORANGE SCORES':'BLUE SCORES',x,h*.33,'white','italic 900 56px Race')
+    if(state[scorer]>=0)text(names[state[scorer]]+(state[assister]>=0?'   /   ASSIST  '+names[state[assister]]:''),x,h*.33+47,team[state[6]],'bold 23px Cond')
+  }
+  c.save();c.textAlign='left'
+  c.fillStyle='#0b1221d9';c.fillRect(19,18,110,42)
+  text(state[statsOffset(0)]+' PTS',32,39,'#d0ff33','bold 22px Cond')
+  if(data.award)text(data.award,22,80,'#d0ff33','bold 20px Cond')
+  c.restore()
   const speed=Math.hypot(...p.slice(3,6))
   text(Math.round(speed*3.6)+' KM/H',68,h-39,'white','500 15px Mono')
   text('ALT '+p[2].toFixed(1)+' M',w-76,h-39,'white','500 15px Mono')
-  if(state[0]<1450&&owner!==0&&!armed&&!state[respawn]&&w>760){
+  if(state[kickoffAge]<740&&owner!==0&&!armed&&!state[respawn]&&w>760){
     c.fillStyle='#0b1221c9';c.fillRect(x-223,h-55,446,32)
-    text('GOLD SCORES   /   VIOLET KNOCKS OUT   /   HOLD & RELEASE '+(data.radio?'THROW':'SPACE'),x,h-39,'white','500 12px Mono')
+    const role=state[lane]===0?'CENTER   /   RACE FOR GOLD':(state[lane]<0?'LEFT':'RIGHT')+' WING   /   VIOLET PICKUP AHEAD'
+    text(role+'   /   TAB STATS',x,h-39,'white','500 12px Mono')
   }
 }

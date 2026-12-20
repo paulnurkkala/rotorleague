@@ -1,5 +1,5 @@
 import {createFlight} from '../public/flight.js'
-import {worldSize} from '../web/match.js'
+import {worldSize,lane} from '../web/match.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFileSync} from 'node:fs'
@@ -88,7 +88,8 @@ test('assisted sprint has a meaningful payload penalty',async()=>{
 test('an assisted sprint can win kickoff and throw before the first tackle',async()=>{
   const f=await createFlight()
   const {instance:{exports:c}}=await WebAssembly.instantiate(readFileSync('public/arena.wasm'))
-  const s=new Float32Array(c.memory.buffer,c.arena_reset(1),worldSize)
+  const s=new Float32Array(c.memory.buffer,c.arena_reset_seeded(1,3),worldSize)
+  assert.equal(s[lane],0)
   const p=s.subarray(20,34)
   const controls={roll:0,pitch:1,yaw:0,throttle:0,tilt:19*Math.PI/180}
   const advance=()=>{f.advance(p,controls);s.set(f.facing,122);c.arena_set_up(0,...f.cameraUp);c.arena_step()}

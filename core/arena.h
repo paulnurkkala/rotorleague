@@ -1,5 +1,5 @@
 #pragma once
-// ABI v4. Metres, seconds, north/east/up. One world per instance.
+// ABI v5. Metres, seconds, north/east/up. One world per instance.
 #ifdef _WIN32
 #define RL extern "C" __declspec(dllexport)
 #else
@@ -15,6 +15,9 @@ struct Bludgeon {
   float owner, armed, shooter, fireTick, power;
   Vec origin;
 };
+struct PilotStats {
+  float points, goals, shots, onTarget, saves, knockouts, assists;
+};
 struct Match {
   float tick, blue, orange, owner, restart, winner, lastGoal, remaining;
   Vec ball, velocity;
@@ -29,9 +32,14 @@ struct Match {
   float respawn[6], killer[6];
   float corner;
   float boardInset,boardOffset,boardWidth,boardHeight;
+  float knockoutCount[6]; // victim's order among knockouts from the same throw
+  PilotStats stats[6];
+  float lane[6]; // left -1, center 0, right 1 in each team's flight direction
+  float kickoffAge, scorer, assister;
 };
 struct Shot { Vec path[30], crossing; float reaches, scores; };
 RL Shot* arena_shot(int slot);
+RL Vec* arena_aim(int slot);
 RL void arena_set_up(int slot,float north,float east,float up);
 RL Match* arena_reset(unsigned externalMask);
 RL Match* arena_reset_seeded(unsigned externalMask,unsigned seed);

@@ -228,8 +228,8 @@ export function bludgeon(parent){
   const tail=group(g)
   for(let j=1;j<=5;j++)glow(tail,0xff386f,2.6-j*.28,0,0,-j*.65,.85-j*.13)
   const v=new T.Vector3()
-  function update(s,b){
-    g.visible=s[b+6]!==0
+  function update(s,b,onboard=true){
+    g.visible=!onboard||s[b+6]!==0
     const flying=s[b+7]>0,owner=s[b+6],charge=owner<0?0:s[30+14*owner]
     g.position.set(s[b+1],s[b+2],-s[b])
     shell.rotation.set(s[0]*.012,s[0]*.016,0)

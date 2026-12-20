@@ -9,6 +9,16 @@
 <canvas id="view"></canvas>
 <canvas id="hud" hidden></canvas>
 <section id="board" hidden aria-label="Pilot standings"></section>
+<section id="replay" hidden aria-label="Goal replay">
+  <div class="replay-head"><strong>Goal replay</strong><span id="replayScore"></span></div>
+  <div class="replay-detail"><div id="replayName"></div><div id="replayInfo"></div></div>
+  <div class="replay-controls">
+    <button id="replayToggle">Pause</button>
+    <input type="range" min="0" max="1000" value="0" id="seek" aria-label="Replay position">
+    <button id="camera" title="Change camera (C)">Sideline</button>
+    <button id="leaveReplay">Skip</button>
+  </div>
+</section>
 <main id="home">
 <header>
 <svg class="mark" viewBox="0 0 87 42" aria-label="Rotor League"><path d="M0 3h48l-5 9H16L0 3Zm14 14h26l-4 8h-9zM51 3h12L44 39H32zm15 0h21l-12 9H61zm-8 14h11L61 31h11l-9 8H46z"/></svg>
@@ -75,6 +85,18 @@
 <label class="angle">Camera tilt<input id="tilt" type="range" min="0" max="60"><output id="angle"></output></label>
 <p id="error"></p><button class="primary" id="save">Apply controls</button>
 </dialog>
-<dialog id="pause"><h2 id="result">Paused</h2><section id="summary" aria-label="Pilot standings"></section><p id="tip"></p><button class="primary" id="resume">Resume</button><button class="secondary" id="quit">Main menu</button></dialog>
+<dialog id="pause">
+  <h2 id="result">Paused</h2>
+  <section id="summary" aria-label="Pilot standings"></section>
+  <div class="replay-options">
+    <label><input id="autoReplay" type="checkbox" checked> Instant replays</label>
+    <div id="archive" hidden>
+      <select id="clips" aria-label="Recorded goals"></select>
+      <button id="watch">Watch goal</button>
+    </div>
+  </div>
+  <p id="tip"></p>
+  <div class="pause-actions"><button class="primary" id="resume">Resume</button><button class="secondary" id="quit">Main menu</button></div>
+</dialog>
 <script type="module" src="app.js"></script>
 </body></html>

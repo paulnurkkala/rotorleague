@@ -1,0 +1,61 @@
+// Short procedural cues use the same AudioContext as the motors and throws.
+export function matchSound(ctx){
+  const crowd=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*1.65),ctx.sampleRate)
+  const noise=crowd.getChannelData(0)
+  for(let i=0;i<noise.length;i++)noise[i]=Math.random()*2-1
+  function note(hz,end,duration,volume,delay=0,type='sine'){
+    const t=ctx.currentTime+delay
+    const osc=ctx.createOscillator(),gain=ctx.createGain()
+    osc.type=type
+    osc.frequency.setValueAtTime(hz,t)
+    osc.frequency.exponentialRampToValueAtTime(end,t+duration)
+    gain.gain.setValueAtTime(0,t)
+    gain.gain.linearRampToValueAtTime(volume,t+.01)
+    gain.gain.exponentialRampToValueAtTime(.0001,t+duration)
+    osc.connect(gain).connect(ctx.destination)
+    osc.start(t);osc.stop(t+duration)
+  }
+  function goal(team){
+    const t=ctx.currentTime
+    const roar=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain()
+    roar.buffer=crowd
+    filter.type='bandpass'
+    filter.frequency.setValueAtTime(380,t)
+    filter.frequency.linearRampToValueAtTime(1650,t+.25)
+    filter.frequency.exponentialRampToValueAtTime(450,t+1.55)
+    gain.gain.setValueAtTime(0,t)
+    gain.gain.linearRampToValueAtTime(.20,t+.18)
+    gain.gain.exponentialRampToValueAtTime(.001,t+1.62)
+    roar.connect(filter).connect(gain).connect(ctx.destination)
+    roar.start(t)
+    note(150,36,.4,.18)
+    for(const hz of team?[220,165,110]:[220,330,440]){
+      note(hz*.94,hz,1.14,.067,.04,'triangle')
+    }
+  }
+  function finish(won){
+    const notes=won?[392,494,587,784]:[330,294,247,196]
+    notes.forEach((hz,i)=>note(hz,hz,.68,.075,i*.14,'triangle'))
+  }
+  function update(s,prev){
+    if(s[4]||prev[4])return
+    const sec=Math.ceil(s[7])
+    if(sec!==Math.ceil(prev[7])&&sec<=10){
+      if(!sec&&s[5]<0)for(let i=0;i<3;i++)note(440,660,.29,.07,i*.15)
+      else if(sec)note(sec>3?660:880,510,.14,.045)
+    }
+    // A sharp change in free flight signals contact with the rim, cage
+    // or a bludgeon. Subtle landings stay quiet.
+    if(s[3]<0&&prev[3]<0){
+      const impulse=Math.hypot(s[11]-prev[11],s[12]-prev[12],s[13]-prev[13])
+      if(impulse>5){
+        const dist=Math.hypot(s[8]-s[20],s[9]-s[21],s[10]-s[22])
+        const level=Math.min(1,impulse/38)*Math.min(1,22/(dist+8))
+        const rim=Math.abs(Math.abs(s[8])-s[17])<1.5
+        note(190,62,.21,.1*level)
+        if(rim)note(980,925,.32,.048*level)
+      }
+    }
+  }
+  return {goal,finish,update}
+}

@@ -1,12 +1,14 @@
 import { createFlight } from './flight.js'
 import {worldSize,respawn,corner,knockoutCount,heldWeapon} from './match.js'
+import {GoalRecorder} from './replay.js'
 
 const {instance:{exports:core}}=await WebAssembly.instantiateStreaming(fetch('./arena.wasm'))
 const world=new Float32Array(core.memory.buffer,core.arena_reset(1),worldSize)
 const player=world.subarray(20,34)
 let flight, rates, input, running=false, last=0, accumulator=0, lastPublish=0
 let queuedTap=false
-function send(){
+const recorder=new GoalRecorder()
+function send(goal=null){
   let preview=[],sight=null
   if(world[3]===0){
     const shot=new Float32Array(core.memory.buffer,core.arena_shot(0),95)
@@ -32,8 +34,8 @@ function send(){
     }
     aims.push({i,start,end,gold,path,crossing})
   }
-  postMessage({world,preview,sight,aims,quat:flight.body.quat,tilt:input.tilt,
-    rpm:Math.max(...flight.body.motorOmega)*30/Math.PI})
+  postMessage({world,preview,sight,aims,goal,quat:flight.body.quat,tilt:input.tilt,
+    rpm:Math.max(...flight.body.motorOmega)*30/Math.PI},goal?[goal.buffer]:[])
 }
 function update(){
   if(!running)return
@@ -41,15 +43,21 @@ function update(){
   accumulator+=Math.min(60,now-last)
   last=now
   while(accumulator>=4){
-    const restart=world[4],dead=world[respawn]
-    if(!restart&&!dead&&!world[104]&&!world[116]){
+    const dead=world[respawn]
+    if(!dead&&!world[104]&&!world[116]){
       flight.advance(player,input)
       world.set(flight.facing,122)
       core.arena_set_up(0,...flight.cameraUp)
       if(queuedTap){player[9]=1;queuedTap=false}
     }else queuedTap=false
     core.arena_step()
-    if(restart===1||dead===1)flight.reset()
+    if(dead===1)flight.reset()
+    recorder.record(world,flight.body.quat,input.tilt)
+    if(world[4]){
+      running=false
+      send(recorder.finish())
+      return
+    }
     accumulator-=4
     if(world[5]>=0){running=false;break}
   }
@@ -68,12 +76,25 @@ onmessage=async({data})=>{
         flight.reset()
         input=data.input
         queuedTap=false
+        recorder.reset()
+        recorder.record(world,flight.body.quat,input.tilt)
         send()
         postMessage({ready:true})
         break
       case 'play':
+        if(world[5]>=0)break
         core.arena_set_bot_aim(data.botAim??1)
         input=data.input
+        if(world[4]){
+          // The client has finished showing or skipping the goal. Drain
+          // only the frozen restart ticks, never any live match time.
+          while(world[4])core.arena_step()
+          flight.reset()
+          queuedTap=false
+          recorder.reset()
+          recorder.record(world,flight.body.quat,input.tilt)
+          send()
+        }
         last=performance.now()
         accumulator=0
         running=true

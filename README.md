@@ -42,6 +42,22 @@ While another pilot charges, a dashed gold or violet line shows their aim. A blu
 | R | Return to starting position and drop possession |
 | Esc | Pause or resume |
 
+## Replays and rematches
+
+After a goal the simulation stops for an instant replay. The camera follows the final 3.2 seconds of play and slows down at the ring. The replay shows the scorer, any assist, the score and the ball speed at the ring. The match clock stays stopped until the next kickoff.
+
+| Replay action | Keyboard | Controller or radio |
+| --- | --- | --- |
+| Cycle sideline, goal cam and your recorded FPV view | C | Recover |
+| Pause or play | P | Pause |
+| Skip or leave a review | Space or Esc | Throw |
+
+Drag the timeline to inspect a moment. Turn off **Instant replays** in the pause screen to go straight to a short goal announcement. The match still records the goals. Select any recorded goal and choose **Watch goal** while paused or on the results screen. Choose **Rematch** or press the controller pause switch on the results screen to start another match with your current controls and bot aim.
+
+Clips stay in memory for the current match. Returning to the main menu, starting a rematch or reloading clears them. The worker records match snapshots, aircraft orientation and camera tilt at 62.5 Hz plus the exact goal tick. Playback interpolates these samples without running flight physics or bots again.
+
+The scoreboard counts down the last ten seconds with audio cues. A tied match enters sudden death. A goal horn, ring effects and the final result cue use the existing audio setting.
+
 ## Calibrate a controller
 
 1. Open **Controls → Controller / Radio**. Press A on a connected Xbox controller, or move a stick on a radio in USB joystick mode. Pick the device from the list.
@@ -100,6 +116,7 @@ The five bots use a reduced acceleration and velocity model with shared possessi
 - After building, `node scripts/bot-bench.mjs` runs 32 seeded six-bot matches per aim level. Supply a positive match count for a shorter or longer comparison. The report separates charged gold throws from redirects and counts a multi-knockout bludgeon as one successful throw.
 - `node scripts/build.mjs --native` also builds the shared library under build/ and runs a native match check. The first native compilation may take several minutes.
 - With the server running, `node scripts/smoke.mjs` launches headless Edge, exercises keyboard play, checks a synthetic USB controller and saves screenshots under build/. Set BROWSER to chrome to use an installed Chrome instead. Match PORT to the running server.
+- `node scripts/replay-smoke.mjs` runs a browser-only scoring fixture through the actual match and replay code. It checks camera selection, scrubbing, frozen match time, overtime, goal history, rematch and disabling automatic playback.
 
 ## Distribution
 

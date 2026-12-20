@@ -246,7 +246,10 @@ export function hud(canvas,camera,data){
     c.fillStyle=team[k];c.fillRect(X-26,18,52,44)
     text(state[k+1],X,40,'#10182a','bold 27px Cond')
   }
-  text(sec?Math.floor(sec/60)+':'+num(sec%60):'OT',x,40,'white','bold 25px Cond')
+  text(sec?Math.floor(sec/60)+':'+num(sec%60):'OT',x,40,sec>10?'white':sec?'#ff8d62':'#d0ff33','bold 25px Cond')
+  if(!sec&&state[5]<0&&state[0]<75750&&!state[4]){
+    text('SUDDEN DEATH',x,h*.26,'#d0ff33','italic 900 40px Race')
+  }
   if(state[4]){
     text(state[6]?'ORANGE SCORES':'BLUE SCORES',x,h*.33,'white','italic 900 56px Race')
     if(state[scorer]>=0)text(names[state[scorer]]+(state[assister]>=0?'   /   ASSIST  '+names[state[assister]]:''),x,h*.33+47,team[state[6]],'bold 23px Cond')

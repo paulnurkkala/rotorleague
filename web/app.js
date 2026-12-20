@@ -5,6 +5,9 @@ import {weaponCount,weaponOffset,respawn,respawnTicks,heldWeapon,names,pilotStat
 import {shotSound} from './shot-fx.js'
 import {configure,sticks,key,clearKeys,refreshMeters,pilot,adjustTilt} from './controls.js'
 import {hud} from './hud.js'
+import {replayControls} from './replay-controls.js'
+import {goalEffects,replayCamera} from './replay-view.js'
+import {matchSound} from './match-sound.js'
 
 const $=s=>document.getElementById(s)
 const botAim=$('botAim')
@@ -23,17 +26,40 @@ rim.position.set(4,3,-5)
 const fill=new T.DirectionalLight(0x86afff,2)
 fill.position.set(-6,1,-1)
 showroom.add(new T.HemisphereLight(0xe8edff,0x9b8294,1.65),sun,rim,fill)
-const others=Array.from({length:5},(_,i)=>rival(scene,i<2?blue:orange))
+const aircraft=Array.from({length:6},(_,i)=>rival(scene,i<3?blue:orange))
 const weapons=Array.from({length:weaponCount},()=>bludgeon(scene))
-const bursts=others.map(()=>explosion(scene))
+const bursts=aircraft.map(()=>explosion(scene))
+const effects=goalEffects(scene)
 const ball=orb(scene)
 const energy=glow(ball,0xffc83d,6,0,0,0,0)
 const worker=new Worker('./worker.js',{type:'module'})
 let frame,mode='menu',ready=false,cage
-let sound=true,audio,motor,gain,shots,lastInput=''
+let sound=true,audio,motor,gain,shots,stadium,lastInput=''
 let wasRecover=false,wasPause=false
 let tiltUntil=0
 let award=null,boardUpdate=0
+let rematch=false,restartAt=0
+const replays=replayControls({
+  enter(){
+    mode='replay'
+    $('pause').close()
+    $('hud').hidden=$('board').hidden=true
+    shots?.stop()
+    clearKeys()
+  },
+  leave(origin){
+    effects.hide()
+    $('hud').hidden=false
+    mode=origin
+    if(origin!=='play'){
+      $('pause').showModal()
+      wasPause=!!sticks()?.pause
+    }else if(frame.world[5]>=0)pause(true)
+    else if(!sticks())pause()
+    else play()
+  },
+  burst(team){if(sound)stadium?.goal(team)}
+})
 function standings(element){
   const rows=names.map((name,i)=>{
     const a=pilotStats(frame.world,i)
@@ -59,6 +85,7 @@ function enableAudio(){
   if(!audio){
     audio=new AudioContext()
     shots=shotSound(audio)
+    stadium=matchSound(audio)
     motor=audio.createOscillator()
     motor.type='triangle';gain=audio.createGain();gain.gain.value=0
     motor.connect(gain);gain.connect(audio.destination);motor.start()
@@ -69,6 +96,8 @@ function send(type,props={}){worker.postMessage({type,...props})}
 function init(){
   ready=false
   award=null
+  restartAt=0
+  replays.reset()
   $('notice').textContent='Initializing flight controller…'
   $('start').disabled=true
   $('controls').disabled=true
@@ -87,6 +116,7 @@ worker.onmessage=({data})=>{
   }else if(data.ready){
     ready=true;$('start').disabled=false;$('controls').disabled=false
     $('notice').textContent=''
+    if(rematch){rematch=false;play()}
   }else{
     if(mode==='play'&&frame){
       const s=data.world,prev=frame.world,k=statsOffset(0)
@@ -97,7 +127,8 @@ worker.onmessage=({data})=>{
         award={text:event+'  +'+earned,until:performance.now()+1450}
       }
       if(sound)shots.update(data.world,frame.world,camera)
-      if(data.world[4]&&!frame.world[4])tone(660,.6)
+      if(sound)stadium.update(s,prev)
+      if(data.goal)tone(540,.20)
       else if(frame.world[respawn]&&!data.world[respawn])tone(410,.25)
       else if(heldWeapon(data.world,0)>=0&&heldWeapon(frame.world,0)<0)tone(740,.23)
       else if(data.world[104]&&!frame.world[104])tone(82,.32)
@@ -106,7 +137,18 @@ worker.onmessage=({data})=>{
       else if(data.world[3]>0&&frame.world[3]===0)tone(260)
     }
     frame=data
-    if(frame.world[5]>=0&&mode==='play')pause(true)
+    if(data.goal){
+      replays.record(data.goal,mode==='play',sticks())
+      if(mode==='play'){
+        if(sound)stadium.goal(data.world[6])
+        restartAt=performance.now()+1200
+      }
+    }
+    if(frame.world[5]>=0&&(mode==='play'||mode==='pause')){
+      // A final snapshot can arrive just after the pilot paused.
+      mode='play'
+      pause(true)
+    }
   }
 }
 function play(){
@@ -118,6 +160,7 @@ function play(){
     return
   }
   enableAudio()
+  restartAt=0
   $('pause').close();$('home').hidden=true;$('hud').hidden=false
   mode='play'
   wasRecover=!!input.recover
@@ -135,8 +178,9 @@ function pause(ended=false){
   shots?.stop()
   $('result').textContent=ended?(frame.world[5]?'Orange wins':'Blue wins'):'Paused'
   $('tip').textContent=ended?('Blue '+frame.world[1]+'  /  Orange '+frame.world[2]):'Face gold to catch it. Hold and release '+(pilot.radio?'your throw switch':'Space')+' to fire. Violet shots pierce until they bounce. Dashed lines show charging pilots’ aim. Near your ring, match the blue dot to the incoming gold target. ↑ and ↓ adjust tilt. R recovers your drone.'
-  $('resume').hidden=ended
-  $('pause').showModal()
+  $('resume').textContent=ended?'Rematch':'Resume'
+  if(ended&&sound)stadium?.finish(!frame.world[5])
+  if(!$('pause').open)$('pause').showModal()
   clearKeys()
 }
 function home(){
@@ -145,7 +189,12 @@ function home(){
 }
 $('pause').oncancel=e=>{e.preventDefault();if(mode==='pause')play();else home()}
 $('quit').onclick=home
-$('resume').onclick=play
+$('resume').onclick=()=>{
+  if(mode!=='end'){play();return}
+  rematch=true
+  home()
+}
+$('watch').onclick=()=>replays.review(mode,sticks())
 $('start').onclick=play
 $('fullscreen').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
 $('sound').onclick=()=>{
@@ -168,6 +217,13 @@ function poll(){
   if(serial!==lastInput){send('input',{input});lastInput=serial}
 }
 window.addEventListener('keydown',e=>{
+  if(mode==='replay'){
+    if(['KeyC','KeyP','Space','Enter','Escape'].includes(e.code)){
+      e.preventDefault()
+      if(!e.repeat)replays.key(e.code)
+    }
+    return
+  }
   if(mode!=='play')return
   e.preventDefault()
   if(e.code==='Tab'){
@@ -190,7 +246,7 @@ window.addEventListener('keyup',e=>{
   key(e.code,false)
   if(mode==='play')poll()
 })
-window.addEventListener('blur',()=>pause())
+window.addEventListener('blur',()=>mode==='replay'?replays.hold():pause())
 function resize(){
   const d=Math.min(devicePixelRatio,1.5)
   renderer.setPixelRatio(d);renderer.setSize(innerWidth,innerHeight,false)
@@ -202,35 +258,44 @@ function resize(){
 resize()
 window.addEventListener('resize',resize)
 const tilt=new T.Quaternion(),right=new T.Vector3(1,0,0)
-function renderFlight(){
-  const {quat:[w,x,y,z],world:s}=frame
-  camera.position.set(s[21],s[22],-s[20])
-  camera.quaternion.set(y,-z,-x,w).multiply(tilt.setFromAxisAngle(right,frame.tilt))
-  camera.fov=87
+const noseFlip=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI)
+function renderFlight(replay=null){
+  const data=replay?replay.current:frame
+  const {quat:[w,x,y,z],world:s}=data
+  const onboard=!replay||replay.view===2
+  if(onboard){
+    camera.position.set(s[21],s[22],-s[20])
+    camera.quaternion.set(y,-z,-x,w).normalize().multiply(tilt.setFromAxisAngle(right,data.tilt))
+    camera.fov=87
+  }else replayCamera(camera,s,replay.clip,replay.time,replay.view)
   camera.updateProjectionMatrix()
   cage.material.opacity=.13
-  for(let i=0;i<5;i++){
-    const k=34+i*14,g=others[i]
-    g.visible=!s[respawn+i+1]
+  for(let i=0;i<6;i++){
+    const k=20+i*14,g=aircraft[i]
+    g.visible=(!onboard||i!==0)&&!s[respawn+i]
     g.position.set(s[k+1],s[k+2],-s[k])
-    bursts[i].update(g.position,(respawnTicks-s[respawn+i+1])/125)
+    bursts[i].update(g.position,(respawnTicks-s[respawn+i])/125)
+    if(onboard&&i===0)bursts[i].g.visible=false
     // Raise the silhouette's apparent width at range without touching
     // the match collision hull or altering close-up scale.
     g.scale.setScalar(1.23*Math.min(2.15,Math.max(1,g.position.distanceTo(camera.position)*.031)))
-    const stun=s[105+i]/250
-    const jolt=s[117+i]/75,axis=125+i*3
-    g.rotation.set(-Math.asin(Math.max(-1,Math.min(1,s[axis+2]))),
+    const stun=s[104+i]/250
+    const jolt=s[116+i]/75,axis=122+i*3
+    if(i===0)g.quaternion.set(y,-z,-x,w).normalize().multiply(noseFlip)
+    else g.rotation.set(-Math.asin(Math.max(-1,Math.min(1,s[axis+2]))),
       Math.atan2(s[axis+1],-s[axis]),stun*Math.PI*2+jolt*Math.sin(jolt*10)*.8,'YXZ')
   }
-  for(let i=0;i<weaponCount;i++)weapons[i].update(s,weaponOffset(i))
-  ball.visible=s[3]!==0
+  for(let i=0;i<weaponCount;i++)weapons[i].update(s,weaponOffset(i),onboard)
+  ball.visible=!onboard||s[3]!==0
   ball.position.set(s[9],s[10],-s[8])
   const charge=s[3]<0?0:s[30+14*s[3]]
   const flash=s[141]<0?0:Math.max(0,1-(s[0]-s[140])/90)
   energy.material.opacity=charge*(.48+.3*Math.sin(s[0]*.16))+flash*.8
   energy.scale.setScalar(4+charge*4+flash*7)
   ball.rotation.set(s[0]*.002,s[0]*.003,0)
+  if(replay)effects.update(replay.clip,s,replay.time)
   renderer.render(scene,camera)
+  if(replay)return
   frame.radio=pilot.radio
   frame.showTilt=performance.now()<tiltUntil
   frame.award=award&&performance.now()<award.until?award.text:null
@@ -243,7 +308,7 @@ function renderFlight(){
 function renderHome(t){
   if($('options').open)refreshMeters()
   ball.visible=false
-  for(const g of others)g.visible=false
+  for(const g of aircraft)g.visible=false
   for(const {g} of weapons)g.visible=false
   for(const {g} of bursts)g.visible=false
   camera.fov=58
@@ -271,14 +336,19 @@ function render(ms){
     gain.gain.setTargetAtTime(mode==='play'&&sound&&!frame?.world[respawn] ? .019 : 0,audio.currentTime,.03)
     if(frame)motor.frequency.setTargetAtTime(65+frame.rpm/42,audio.currentTime,.05)
   }
+  if(mode==='play'&&restartAt&&ms>=restartAt)play()
   if(mode==='play')poll()
   renderer.clear()
-  if(mode==='pause'&&pilot.radio){
+  if((mode==='pause'||mode==='end')&&pilot.radio){
     const input=sticks()
     if(input){
-      if(input.pause&&!wasPause)play()
+      if(input.pause&&!wasPause)$('resume').click()
       wasPause=!!input.pause
     }
+  }
+  if(mode==='replay'){
+    const replay=replays.advance(ms,sticks())
+    if(replay){renderFlight(replay);return}
   }
   if(mode==='menu')renderHome(ms*.001)
   else if(frame)renderFlight()

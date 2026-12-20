@@ -2,7 +2,7 @@
 
 namespace {
 constexpr float dt=1.f/250, radius=.8f, catchRange=1.35f, rim=.23f;
-constexpr float gravity=1.95f, drag=.45f, pace=1.2f;
+constexpr float gravity=2.85f, drag=.45f, pace=1.2f;
 constexpr int stunTicks=250;
 constexpr int duration=300*250;
 Match game;
@@ -47,7 +47,8 @@ void kickoff(){
   passTicks=0;
   passTeam=receiver=-1;
   float lane=((int(game.blue+game.orange)+1)%3-1)*4.f;
-  game.ball={0,lane,game.goalZ+4};
+  // Meet the opening sprint near goal height despite the faster drop.
+  game.ball={0,lane,game.goalZ+6};
   game.velocity={};
   spin={};
 }

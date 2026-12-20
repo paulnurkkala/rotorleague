@@ -9,6 +9,16 @@ function setup(mask=63){
   const run=(n=1)=>{for(let i=0;i<n;i++)c.arena_step()}
   return {c,s,p,run}
 }
+test('an unspun ball drops briskly while keeping the original horizontal drag',()=>{
+  const {s,run}=setup()
+  s.set([0,0,20,10,0,0],8)
+  run(500)
+  assert.ok(Math.abs(s[10]-15.68)<.04)
+  assert.ok(Math.abs(s[11]-4.06)<.02)
+  let ticks=500
+  while(s[13]<0&&ticks<1500){run();ticks++}
+  assert.ok(ticks/250>4.9&&ticks/250<5.2)
+})
 test('floating arena, rebounds and clear goal from attacking side only',()=>{
   const {s,run}=setup()
   assert.deepEqual([...s.slice(14,20)],[120,70,60,50,20,4.5])

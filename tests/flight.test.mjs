@@ -1,4 +1,5 @@
 import {createFlight} from '../public/flight.js'
+import {worldSize} from '../web/match.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFileSync} from 'node:fs'
@@ -11,6 +12,7 @@ test('7-inch Betaflight SITL arms, hovers, tips forward and respects governor',a
   for(let i=0;i<750;i++)f.advance(p,sticks)
   assert.ok(Math.abs(p[2]-20)<2)
   assert.ok(Math.abs(p[8]-.5)<.02)
+  assert.ok(Math.abs(f.facing[2])<.02,'camera tilt leaves the catching face level')
   assert.equal(f.params.mass,1.2)
   sticks.pitch=1
   for(let i=0;i<500;i++)f.advance(p,sticks)
@@ -37,6 +39,18 @@ test('7-inch Betaflight SITL arms, hovers, tips forward and respects governor',a
   assert.ok(Math.abs(p[2]-20)<2)
   assert.deepEqual([...f.fc.rc.slice(5,8)],[1000,1000,1000])
 })
+test('cutting throttle in Acro gives a decisive drop with or without the ball',async()=>{
+  const f=await createFlight()
+  for(const load of [0,1]){
+    f.reset()
+    const p=new Float32Array(14)
+    p[2]=40;p[13]=load
+    for(let i=0;i<125;i++)f.advance(p,{radio:true,roll:0,pitch:0,yaw:0,throttle:0,tilt:0})
+    const pace=load?1:1.15
+    assert.ok(Math.abs(p[5]/pace+6.7)<.3)
+    assert.ok(Math.abs((40-p[2])/pace-1.65)<.12)
+  }
+})
 test('Acro roll snaps settle without bounce-back or mixer clipping',async()=>{
   const f=await createFlight()
   for(const [throttle,load] of [[.75,0],[1,1],[.25,1]]){
@@ -60,23 +74,24 @@ test('Acro roll snaps settle without bounce-back or mixer clipping',async()=>{
 })
 test('assisted sprint has a meaningful payload penalty',async()=>{
   const f=await createFlight()
-  const speeds=[0,1].map(load=>{
+  const speeds=[0,.2,1].map(load=>{
     f.reset()
     const p=new Float32Array(14)
     p[2]=20;p[13]=load
     for(let i=0;i<1750;i++)f.advance(p,{roll:0,pitch:1,yaw:0,throttle:0,tilt:0})
     return p[3]
   })
-  assert.ok(Math.abs(speeds[0]-18)<.4)
-  assert.ok(speeds[1]/speeds[0]<.8&&speeds[1]/speeds[0]>.72)
+  assert.ok(Math.abs(speeds[0]-20.7)<.4)
+  assert.ok(Math.abs(speeds[1]-19)<.4)
+  assert.ok(Math.abs(speeds[2]-14)<.4)
 })
 test('an assisted sprint can win kickoff and throw before the first tackle',async()=>{
   const f=await createFlight()
   const {instance:{exports:c}}=await WebAssembly.instantiate(readFileSync('public/arena.wasm'))
-  const s=new Float32Array(c.memory.buffer,c.arena_reset(1),104)
+  const s=new Float32Array(c.memory.buffer,c.arena_reset(1),worldSize)
   const p=s.subarray(20,34)
   const controls={roll:0,pitch:1,yaw:0,throttle:0,tilt:19*Math.PI/180}
-  const advance=()=>{f.advance(p,controls);c.arena_step()}
+  const advance=()=>{f.advance(p,controls);s.set(f.facing,122);c.arena_set_up(0,...f.cameraUp);c.arena_step()}
   for(let i=0;i<1000&&s[3]===-1;i++)advance()
   assert.equal(s[3],0)
   controls.pitch=0

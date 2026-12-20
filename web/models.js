@@ -167,19 +167,37 @@ export function racer(parent){
   return {drone,props}
 }
 export function rival(scene,col){
-  const g=group(scene),m=flat(col),dark=solid(0x171925)
-  box(g,dark,0,0,0,.38,.25,.61)
-  box(g,m,0,.09,0,.4,.11,.6)
+  const g=group(scene),m=flat(col),dark=solid(0x101624),metal=solid(0x77849b,.6)
+  const head=flat(0xfff7df),tail=flat(0xff2042)
+  // Nose is +Z. A bright camera bezel and twin red rear lamps tell
+  // a passer which side of a teammate can receive the ball.
+  box(g,dark,0,.015,0,.36,.23,.69,.035)
+  box(g,m,0,.16,-.045,.31,.16,.54,.032)
+  box(g,metal,0,-.11,0,.4,.035,.67)
+  for(const z of [-.19,.09])box(g,dark,0,.16,z,.33,.18,.057)
+  cyl(g,head,0,.025,.355,.116,.06,16).rotation.x=Math.PI/2
+  cyl(g,dark,0,.025,.39,.076,.03,16).rotation.x=Math.PI/2
   for(const i of [-1,1]){
-    box(g,dark,0,0,0,.095,.086,1.15).rotation.y=i*.785
-    box(g,m,0,-.04,0,.096,.052,1.15).rotation.y=i*.785
+    box(g,dark,0,0,0,.11,.095,1.22).rotation.y=i*.785
+    box(g,m,0,-.055,0,.114,.055,1.2).rotation.y=i*.785
+    box(g,m,i*.185,.034,0,.025,.076,.65)
+    box(g,tail,i*.107,.012,-.36,.133,.096,.04)
+    const aerial=group(g,i*.12,.1,-.27)
+    aerial.rotation.set(-.62,0,-i*.44)
+    cyl(aerial,dark,0,.136,0,.016,.27,6)
+    cyl(aerial,m,0,.27,0,.046,.09,8)
     for(const j of [-1,1]){
-      cyl(g,m,i*.39,.02,j*.39,.093,.16,10)
-      cyl(g,dark,i*.39,.117,j*.39,.29,.02,14)
+      cyl(g,m,i*.415,.016,j*.415,.1,.17,12)
+      cyl(g,metal,i*.415,.101,j*.415,.088,.046,12)
+      cyl(g,dark,i*.415,.14,j*.415,.3,.018,18)
+      cyl(g,m,i*.415,.16,j*.415,.051,.035,8)
+      for(const y of [-.5,.5])box(g,m,i*.415,.15,j*.415,.54,.008,.025).rotation.y=y
     }
   }
   bake(g)
-  glow(g,col,2,0,.1,0)
+  glow(g,col,1.45,0,.05,0,.44)
+  glow(g,0xff2939,.65,0,.012,-.395,.7)
+  glow(g,0xfff7df,.52,0,.025,.42,.72)
   return g
 }
 export function orb(parent){
@@ -193,4 +211,57 @@ export function orb(parent){
   }
   glow(g,0xffab18,4.5,0,0,0,.65)
   return g
+}
+export function bludgeon(parent){
+  const g=group(parent),shell=group(g)
+  const light=flat(0xf2cdff)
+  mesh(shell,new T.IcosahedronGeometry(.455,1),solid(0x47138c,.47,.21))
+  const band=flat(0xc578ff)
+  for(let i=0;i<3;i++){
+    const ring=mesh(shell,new T.TorusGeometry(.46,.042,5,32),band)
+    ring.rotation.set(i===1?1.57:0,i===2?1.57:0,0)
+  }
+  for(const s of [-1,1])for(const t of [-1,1])for(const u of [-1,1])
+    mesh(shell,new T.OctahedronGeometry(.115),light,.256*s,.256*t,.256*u)
+  bake(shell)
+  const halo=glow(g,0xad39ff,3.8,0,0,0,.8)
+  const tail=group(g)
+  for(let j=1;j<=5;j++)glow(tail,0xff386f,2.6-j*.28,0,0,-j*.65,.85-j*.13)
+  const v=new T.Vector3()
+  function update(s,b){
+    g.visible=s[b+6]!==0
+    const flying=s[b+7]>0,owner=s[b+6],charge=owner<0?0:s[30+14*owner]
+    g.position.set(s[b+1],s[b+2],-s[b])
+    shell.rotation.set(s[0]*.012,s[0]*.016,0)
+    band.color.setHex(flying?0xff4270:0xc578ff)
+    halo.material.color.setHex(flying?0xff174a:0xad39ff)
+    halo.scale.setScalar(flying?5:3.8+charge*(2+Math.sin(s[0]*.16)))
+    tail.visible=flying
+    if(flying)tail.lookAt(v.set(s[b+4],s[b+5],-s[b+3]).add(g.position))
+  }
+  return {g,update}
+}
+export function explosion(parent){
+  const g=group(parent),lines=[]
+  // Expanding fragments are oriented in world space around the impact.
+  for(let i=0;i<42;i++){
+    const a=i*2.39996,y=(i+.5)/21-1,r=Math.sqrt(1-y*y)
+    const v=new T.Vector3(r*Math.cos(a),y,r*Math.sin(a)).multiplyScalar(.56+.43*Math.random())
+    lines.push(...v.toArray(),...v.multiplyScalar(.57).toArray())
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(lines,3))
+  const sparks=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xffdba1,transparent:true}))
+  g.add(sparks)
+  const fire=glow(g,0xff3a13,10,0,0,0),core=glow(g,0xffeeee,4,0,0,0)
+  g.visible=false
+  return {g,update(position,age){
+    g.visible=age>=0&&age<1
+    if(!g.visible)return
+    g.position.copy(position)
+    sparks.scale.setScalar(.7+5*Math.sqrt(age))
+    sparks.material.opacity=1-age
+    fire.material.opacity=1.6*(1-age)**2
+    core.material.opacity=2*(1-age)**4
+  }}
 }

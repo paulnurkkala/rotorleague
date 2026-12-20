@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {shotGraphics} from './shot-fx.js'
+import {heldWeapon,weaponCount,weaponOffset,respawn,respawnTicks,killer} from './match.js'
 const names=['YOU','NOVA','GHOST','VIPER','BLAZE','ECHO']
 const team=['#55ddff','#ff865c']
 const yellow='#ffdf46'
@@ -7,6 +9,7 @@ const tau=2*Math.PI
 const num=x=>String(x).padStart(2,'0')
 export function hud(canvas,camera,data){
   const state=data.world,p=state.subarray(20,34),owner=state[3]
+  const armed=heldWeapon(state,0)>=0
   const w=innerWidth,h=innerHeight,x=w/2,y=h/2
   const c=canvas.getContext('2d')
   c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0)
@@ -30,12 +33,13 @@ export function hud(canvas,camera,data){
     const outside=behind||Math.abs(v.x)>1||Math.abs(v.y)>1
     return [x+x*v.x/k,y-y*v.y/k,k>1||behind,outside,x+x*v.x,y-y*v.y]
   }
-  const labels=[[x,42,122]]
+  const labels=[[x,30,122],[x,58,122]]
   function marker(coords,label,col,ball=false){
     const pilot=!ball
     const [edgeX,edgeY,edge,outside,fullX,fullY]=project(...coords)
     const off=ball?outside:edge
-    const X=ball&&!outside?fullX:edgeX,Y=ball&&!outside?fullY:edgeY
+    const X=ball&&!outside?fullX:edgeX
+    const Y=off&&Math.abs(X-x)<118?Math.max(78,edgeY):ball&&!outside?fullY:edgeY
     const dist=Math.hypot(coords[0]-p[0],coords[1]-p[1],coords[2]-p[2])
     if(off){
       c.save();c.translate(X,Y);c.rotate(Math.atan2(Y-y,X-x))
@@ -47,14 +51,14 @@ export function hud(canvas,camera,data){
       // their team lights, and nearby off-screen threats get range.
       if(dist>38||(off&&dist>=16))return
       const size=Math.round(Math.max(9,Math.min(12,13-dist*.11)))
-      const labelY=Y-(off?14:Math.max(11,Math.min(64,h*.19/dist))+6)
+      const labelY=Y-(off?14:Math.max(13,Math.min(74,h*.26/dist))+6)
       if(labelY<12||labels.some(([a,b,r])=>Math.abs(a-X)<r+18&&Math.abs(b-labelY)<16))return
       labels.push([X,labelY,18])
       text(off?Math.round(dist)+'m':label,X,labelY,col,'bold '+size+'px Cond')
       return
     }
     if(ball&&off){
-      let labelY=Y-16
+      let labelY=Y<90?Y+21:Y-16
       const labelX=Math.max(48,Math.min(w-48,X))
       for(let attempt=0;attempt<7;attempt++){
         if(labelY<18)labelY=Y+22
@@ -66,7 +70,22 @@ export function hud(canvas,camera,data){
     }
   }
   if(owner!==0)marker(state.slice(8,11),'BALL',yellow,true)
+  for(let i=0;i<weaponCount;i++){
+    const b=weaponOffset(i)
+    if(state[b+6]>=0)continue
+    const [,,,off,X,Y]=project(state[b],state[b+1],state[b+2])
+    if(off)continue
+    const d=Math.hypot(state[b]-p[0],state[b+1]-p[1],state[b+2]-p[2])
+    const fired=state[b+7]>0
+    const r=Math.max(7,Math.min(58,h*.38/d))
+    c.strokeStyle=fired?'#ff4167':'#e1a4ff'
+    c.lineWidth=fired?2.5:1.8
+    for(let j=0;j<4;j++){
+      c.beginPath();c.arc(X,Y,r,j*tau/4+.28,j*tau/4+1.29);c.stroke()
+    }
+  }
   for(let i=1;i<6;i++){
+    if(state[respawn+i])continue
     const b=state.subarray(20+i*14,34+i*14)
     const col=team[+(i>=3)]
     if(state[104+i]){
@@ -95,7 +114,7 @@ export function hud(canvas,camera,data){
   }
   for(let i=0;i<data.preview.length;i+=3){
     const [X,Y,off]=project(...data.preview.slice(i,i+3))
-    if(!off)dot(X,Y,2,yellow)
+    if(!off)dot(X,Y,data.sight?.clear?3.4:2.4,data.sight?.clear?'#86ff73':yellow)
   }
   dot(x,y,2.5,'white')
   c.lineWidth=2;c.strokeStyle='white'
@@ -111,21 +130,39 @@ export function hud(canvas,camera,data){
     }
   }
   if(data.showTilt)text('TILT '+Math.round(data.tilt*180/Math.PI)+'°',x,y-50,'white','500 14px Mono')
+  if(state[116]){
+    const border=c.createRadialGradient(x,y,h*.32,x,y,Math.hypot(x,y))
+    border.addColorStop(0,'transparent')
+    border.addColorStop(1,'rgba(255,125,56,'+state[116]/108+')')
+    c.fillStyle=border;c.fillRect(0,0,w,h)
+  }
+  const ko=state.slice(respawn+3,respawn+6).findIndex((t,j)=>t>respawnTicks-350&&state[killer+j+3]===0)
+  if(ko>=0)text('KNOCKOUT   /   '+names[ko+3],x,95,'#f6c6ff','bold 21px Cond')
   if(state[104])text('DISABLED  '+(state[104]/250).toFixed(1)+'s',x,y+54,'#ffad8b','bold 22px Cond')
   else if(state.slice(107,110).some((ticks,j)=>ticks>100&&state[113+j]===0))text('BASH',x,y+54,yellow,'bold 20px Cond')
-  if(owner===0){
+  if(owner===0||armed){
     const t=p[12],bob=Math.sin(t*24)*Math.exp(-6*t)*(25+18*p[11])
-    const r=Math.min(w*.36,h*.52),base=h+r-h*.15+bob
+    const r=Math.min(w*.36,h*.52)*(armed ? .68 : 1),base=h+r-h*(armed ? .13 : .15)+bob
     const gradient=c.createRadialGradient(x-.26*r,base-r,3,x,base,r*1.3)
-    gradient.addColorStop(0,'#fffde5');gradient.addColorStop(.28,'#ffce33');gradient.addColorStop(1,'#bb4c04')
+    gradient.addColorStop(0,armed?'#f9ecff':'#fffde5');gradient.addColorStop(.28,armed?'#d590ff':'#ffce33');gradient.addColorStop(1,armed?'#510e96':'#bb4c04')
     dot(x,base,r,gradient)
-    c.lineWidth=5;c.strokeStyle='#fff8b1';c.stroke()
+    c.lineWidth=5;c.strokeStyle=armed?'#ffe8ff':'#fff8b1';c.stroke()
     c.save();c.clip()
-    for(const side of [-1,1])dot(x+r*side,base,r*.96,'#fff5ad',true)
+    for(const side of [-1,1])dot(x+r*side,base,r*.96,armed?'#f5caff':'#fff5ad',true)
     c.restore()
-    text('POSSESSION',x,h*.9,'#3b2900','bold 18px Cond')
+    const status=p[10]>=1?'FULL POWER':p[10]?'CHARGING':'POSSESSION'
+    text(armed?'BLUDGEON'+(p[10]?'  /  '+status:''):status,x,h*(armed ? .92 : .9),armed?'#280743':'#3b2900','bold 18px Cond')
     c.fillStyle='#121728bb';c.fillRect(x-65,y+41,130,7)
-    c.fillStyle=yellow;c.fillRect(x-65,y+41,130*p[10],7)
+    c.fillStyle=armed?'#db95ff':yellow;c.fillRect(x-65,y+41,130*p[10],7)
+  }
+  shotGraphics(c,state,project,w,h)
+  if(state[respawn]){
+    const age=(respawnTicks-state[respawn])/250
+    c.fillStyle='#100624ac';c.fillRect(0,0,w,h)
+    c.fillStyle='rgba(255,108,50,'+Math.max(0,1-age*4)+')';c.fillRect(0,0,w,h)
+    text('DESTROYED',x,y-33,'#ff876d','italic 900 50px Race')
+    text('BLUDGEON   /   '+names[state[killer]],x,y+11,'#f5caff','bold 21px Cond')
+    text('RESPAWN  '+(state[respawn]/250).toFixed(1)+'s',x,y+48,'white','500 16px Mono')
   }
   const sec=Math.ceil(state[7])
   c.fillStyle='#0b1221df';c.fillRect(x-105,18,210,44)
@@ -139,5 +176,8 @@ export function hud(canvas,camera,data){
   const speed=Math.hypot(...p.slice(3,6))
   text(Math.round(speed*3.6)+' KM/H',68,h-39,'white','500 15px Mono')
   text('ALT '+p[2].toFixed(1)+' M',w-76,h-39,'white','500 15px Mono')
-  if(state[0]<1450&&owner!==0&&w>760)text('FLY INTO THE BALL   /   HOLD & RELEASE '+(data.radio?'THROW':'SPACE')+'   /   ESC PAUSE',x,h-39,'white','500 12px Mono')
+  if(state[0]<1450&&owner!==0&&!armed&&!state[respawn]&&w>760){
+    c.fillStyle='#0b1221c9';c.fillRect(x-223,h-55,446,32)
+    text('GOLD SCORES   /   VIOLET KNOCKS OUT   /   HOLD & RELEASE '+(data.radio?'THROW':'SPACE'),x,h-39,'white','500 12px Mono')
+  }
 }

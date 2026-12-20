@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {arena} from './arena.js'
-import {racer,rival,orb,blue,orange} from './models.js'
+import {racer,rival,orb,glow,blue,orange,bludgeon,explosion} from './models.js'
+import {weaponCount,weaponOffset,respawn,respawnTicks,heldWeapon} from './match.js'
+import {shotSound} from './shot-fx.js'
 import {configure,sticks,key,clearKeys,refreshMeters,pilot,adjustTilt} from './controls.js'
 import {hud} from './hud.js'
 
@@ -18,10 +20,13 @@ const fill=new T.DirectionalLight(0x86afff,2)
 fill.position.set(-6,1,-1)
 showroom.add(new T.HemisphereLight(0xe8edff,0x9b8294,1.65),sun,rim,fill)
 const others=Array.from({length:5},(_,i)=>rival(scene,i<2?blue:orange))
+const weapons=Array.from({length:weaponCount},()=>bludgeon(scene))
+const bursts=others.map(()=>explosion(scene))
 const ball=orb(scene)
+const energy=glow(ball,0xffc83d,6,0,0,0,0)
 const worker=new Worker('./worker.js',{type:'module'})
 let frame,mode='menu',ready=false,cage
-let sound=true,audio,motor,gain,lastInput=''
+let sound=true,audio,motor,gain,shots,lastInput=''
 let wasRecover=false,wasPause=false
 let tiltUntil=0
 function tone(freq,duration=.18){
@@ -35,6 +40,7 @@ function tone(freq,duration=.18){
 function enableAudio(){
   if(!audio){
     audio=new AudioContext()
+    shots=shotSound(audio)
     motor=audio.createOscillator()
     motor.type='triangle';gain=audio.createGain();gain.gain.value=0
     motor.connect(gain);gain.connect(audio.destination);motor.start()
@@ -64,10 +70,14 @@ worker.onmessage=({data})=>{
     $('notice').textContent=''
   }else{
     if(mode==='play'&&frame){
+      if(sound)shots.update(data.world,frame.world,camera)
       if(data.world[4]&&!frame.world[4])tone(660,.6)
+      else if(frame.world[respawn]&&!data.world[respawn])tone(410,.25)
+      else if(heldWeapon(data.world,0)>=0&&heldWeapon(frame.world,0)<0)tone(740,.23)
       else if(data.world[104]&&!frame.world[104])tone(82,.32)
       else if(data.world[3]===0&&frame.world[3]!==0)tone(480)
-      else if(data.world[3]!==0&&frame.world[3]===0)tone(260)
+      else if(data.world[116]&&!frame.world[116])tone(105,.14)
+      else if(data.world[3]>0&&frame.world[3]===0)tone(260)
     }
     frame=data
     if(frame.world[5]>=0&&mode==='play')pause(true)
@@ -94,8 +104,9 @@ function play(){
 function pause(ended=false){
   if(mode!=='play')return
   mode=ended?'end':'pause';send('pause')
+  shots?.stop()
   $('result').textContent=ended?(frame.world[5]?'Orange wins':'Blue wins'):'Paused'
-  $('tip').textContent=ended?('Blue '+frame.world[1]+'  /  Orange '+frame.world[2]):'Hold and release '+(pilot.radio?'your throw switch':'Space')+' to shoot. The yellow diamond predicts your shot at the ring. Green means it fits. Bank to curve the ball. ↑ and ↓ adjust tilt. Ram an opponent at speed to disable them for a second. R recovers your drone.'
+  $('tip').textContent=ended?('Blue '+frame.world[1]+'  /  Orange '+frame.world[2]):'Face the gold ball to catch it. Fly into a violet bludgeon to arm it. Hold and release '+(pilot.radio?'your throw switch':'Space')+' to fire either one. Bank to curve gold shots. Bludgeons fly straight and knock rivals out for 3 seconds. ↑ and ↓ adjust tilt. R recovers your drone.'
   $('resume').hidden=ended
   $('pause').showModal()
   clearKeys()
@@ -111,6 +122,7 @@ $('start').onclick=play
 $('fullscreen').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
 $('sound').onclick=()=>{
   sound=!sound
+  if(!sound)shots?.stop()
   $('sound').classList.toggle('mute',!sound)
   $('sound').title=sound?'Audio on':'Audio off'
   enableAudio();tone(270)
@@ -166,16 +178,24 @@ function renderFlight(){
   cage.material.opacity=.13
   for(let i=0;i<5;i++){
     const k=34+i*14,g=others[i]
-    g.visible=true
+    g.visible=!s[respawn+i+1]
     g.position.set(s[k+1],s[k+2],-s[k])
+    bursts[i].update(g.position,(respawnTicks-s[respawn+i+1])/125)
     // Raise the silhouette's apparent width at range without touching
     // the match collision hull or altering close-up scale.
-    g.scale.setScalar(Math.min(2.15,Math.max(1,g.position.distanceTo(camera.position)*.031)))
+    g.scale.setScalar(1.23*Math.min(2.15,Math.max(1,g.position.distanceTo(camera.position)*.031)))
     const stun=s[105+i]/250
-    g.rotation.set(-Math.atan2(s[k+5],28),Math.atan2(-s[k+4],s[k+3]),stun*Math.PI*2)
+    const jolt=s[117+i]/75,axis=125+i*3
+    g.rotation.set(-Math.asin(Math.max(-1,Math.min(1,s[axis+2]))),
+      Math.atan2(s[axis+1],-s[axis]),stun*Math.PI*2+jolt*Math.sin(jolt*10)*.8,'YXZ')
   }
+  for(let i=0;i<weaponCount;i++)weapons[i].update(s,weaponOffset(i))
   ball.visible=s[3]!==0
   ball.position.set(s[9],s[10],-s[8])
+  const charge=s[3]<0?0:s[30+14*s[3]]
+  const flash=s[141]<0?0:Math.max(0,1-(s[0]-s[140])/90)
+  energy.material.opacity=charge*(.48+.3*Math.sin(s[0]*.16))+flash*.8
+  energy.scale.setScalar(4+charge*4+flash*7)
   ball.rotation.set(s[0]*.002,s[0]*.003,0)
   renderer.render(scene,camera)
   frame.radio=pilot.radio
@@ -186,6 +206,8 @@ function renderHome(t){
   if($('options').open)refreshMeters()
   ball.visible=false
   for(const g of others)g.visible=false
+  for(const {g} of weapons)g.visible=false
+  for(const {g} of bursts)g.visible=false
   camera.fov=58
   camera.position.set(-21,24,39)
   camera.lookAt(3,14,-22)
@@ -208,7 +230,7 @@ function render(ms){
   requestAnimationFrame(render)
   if(!cage)return
   if(gain){
-    gain.gain.setTargetAtTime(mode==='play'&&sound?.019:0,audio.currentTime,.03)
+    gain.gain.setTargetAtTime(mode==='play'&&sound&&!frame?.world[respawn] ? .019 : 0,audio.currentTime,.03)
     if(frame)motor.frequency.setTargetAtTime(65+frame.rpm/42,audio.currentTime,.05)
   }
   if(mode==='play')poll()

@@ -1,7 +1,8 @@
 import { createFlight } from './flight.js'
+import {worldSize,respawn,corner,heldWeapon} from './match.js'
 
 const {instance:{exports:core}}=await WebAssembly.instantiateStreaming(fetch('./arena.wasm'))
-const world=new Float32Array(core.memory.buffer,core.arena_reset(1),116)
+const world=new Float32Array(core.memory.buffer,core.arena_reset(1),worldSize)
 const player=world.subarray(20,34)
 let flight, rates, input, running=false, last=0, accumulator=0, lastPublish=0
 let queuedTap=false
@@ -9,7 +10,7 @@ function send(){
   let preview=[],sight=null
   if(world[3]===0){
     const shot=new Float32Array(core.memory.buffer,core.arena_shot(0),95)
-    const end=shot[93]?Math.ceil(shot[93]*10):15
+    const end=shot[94]?Math.ceil(shot[93]*10):30
     preview=shot.slice(0,end*3)
     if(shot[93])sight={pos:shot.slice(90,93),clear:!!shot[94]}
   }
@@ -22,14 +23,15 @@ function update(){
   accumulator+=Math.min(60,now-last)
   last=now
   while(accumulator>=4){
-    const restart=world[4]
-    if(!restart&&!world[104]){
+    const restart=world[4],dead=world[respawn]
+    if(!restart&&!dead&&!world[104]&&!world[116]){
       flight.advance(player,input)
+      world.set(flight.facing,122)
       core.arena_set_up(0,...flight.cameraUp)
       if(queuedTap){player[9]=1;queuedTap=false}
     }else queuedTap=false
     core.arena_step()
-    if(restart===1)flight.reset()
+    if(restart===1||dead===1)flight.reset()
     accumulator-=4
     if(world[5]>=0){running=false;break}
   }
@@ -44,7 +46,7 @@ onmessage=async({data})=>{
           flight=await createFlight(data.rates)
           rates=data.rates
         }
-        core.arena_reset(1)
+        core.arena_reset_seeded(1,Math.floor(Math.random()*4294967296))
         flight.reset()
         input=data.input
         queuedTap=false
@@ -59,17 +61,17 @@ onmessage=async({data})=>{
         break
       case 'pause':running=false;queuedTap=false;break
       case 'recover':
-        if(running&&!world[4]&&!world[104]){
+        if(running&&!world[4]&&!world[respawn]&&!world[104]&&!world[116]){
           core.arena_recover(0)
           flight.reset()
         }
         break
       case 'input':
-        if(running&&data.input.hold&&!input.hold&&world[3]===0)queuedTap=true
+        if(running&&data.input.hold&&!input.hold&&(world[3]===0||heldWeapon(world,0)>=0))queuedTap=true
         input=data.input
         break
     }
   }catch(err){running=false;postMessage({error:String(err)})}
 }
 setInterval(update,2)
-postMessage({dimensions:world.slice(14,20)})
+postMessage({dimensions:[...world.slice(14,20),...world.slice(corner)]})

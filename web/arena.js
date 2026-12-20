@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {group,mesh,box,glow,bake,flat,solid,texture,orange,blue} from './models.js'
 const tau=Math.PI*2
-function fieldMap(){
+function fieldMap(outline,wMetres,lMetres){
   return texture(1792,3072,(c,w,h)=>{
     c.fillStyle='#1c2534';c.fillRect(0,0,w,h)
     for(let i=0;i<2;i++){
@@ -13,7 +13,13 @@ function fieldMap(){
       g.addColorStop(0,'#202737');g.addColorStop(1,i?'#154668':'#633338')
       c.fillStyle=g;c.fillRect(-w/2,-h/2,w,h/2)
       c.strokeStyle=color;c.lineWidth=10
-      c.strokeRect(-w/2+22,-h/2+22,w-44,h/2-22)
+      c.save()
+      c.beginPath();c.rect(-w/2,-h/2,w,h/2);c.clip()
+      c.beginPath()
+      for(const [x,z] of outline)c.lineTo(x*(w-44)/wMetres,z*(h-44)/lMetres)
+      c.closePath();c.stroke()
+      c.restore()
+      c.fillRect(-w/2,-4,w,8)
       c.beginPath();c.arc(0,-1280,420,0,tau);c.stroke()
       c.fillStyle=color+'26';c.fill()
       c.beginPath();c.arc(0,-1280,118,0,tau);c.stroke()
@@ -94,7 +100,7 @@ function stand(parent,w){
       c.fillRect(Math.random()*1024,Math.random()*128,2+Math.random()*3,2)
     }
   })})
-  const count=Math.round(w/12)
+  const count=Math.max(1,Math.round(w/12))
   const span=w/count
   const ad=new T.MeshBasicMaterial({map:texture(1024,96,c=>{
     c.fillStyle='#171d30';c.fillRect(0,0,1024,96)
@@ -126,20 +132,83 @@ function stand(parent,w){
     }
   }
 }
+// Intersections of successive tangent planes. Each corner has four
+// vertices bounding three planar banks, matching the core's normals.
+export function perimeter(l,w,r){
+  const out=[]
+  for(let j=0;j<4;j++){
+    const cx=(j===0||j===3?1:-1)*(w/2-r),cz=(j<2?1:-1)*(l/2-r)
+    for(let i=0;i<4;i++){
+      const a=(8*j+2*i+1)*Math.PI/16,rad=r/Math.cos(Math.PI/16)
+      out.push([cx+rad*Math.cos(a),cz+rad*Math.sin(a)])
+    }
+  }
+  return out
+}
 export function arena(scene,dims){
-  const [l,w,h,gx,gz,gr]=dims
+  const [l,w,h,gx,gz,gr,r,inset,offset,bw,bh]=dims
   scene.fog=new T.FogExp2(0xb48a95,.0067)
   mountains(scene)
-  const floor=mesh(scene,new T.PlaneGeometry(w,l),new T.MeshBasicMaterial({map:fieldMap()}))
+  const outline=perimeter(l,w,r)
+  const ground=new T.ShapeGeometry(new T.Shape(outline.map(([x,z])=>new T.Vector2(x,-z))))
+  const {position,uv}=ground.attributes
+  for(let i=0;i<position.count;i++)uv.setXY(i,position.getX(i)/w+.5,position.getY(i)/l+.5)
+  const floor=mesh(scene,ground,new T.MeshBasicMaterial({map:fieldMap(outline,w,l)}))
   floor.rotation.x=-Math.PI/2
   const stadium=group(scene)
+  const grid=[]
+  const levels=Math.round(h/5)
+  for(let i=0;i<outline.length;i++){
+    const [x,z]=outline[i],[xx,zz]=outline[(i+1)%outline.length]
+    const dx=xx-x,dz=zz-z,length=Math.hypot(dx,dz)
+    const wall=group(stadium,(x+xx)/2,0,(z+zz)/2)
+    wall.rotation.y=Math.atan2(-dz,dx)
+    stand(wall,length)
+    const panels=Math.round(length/5)
+    for(let j=0;j<panels;j++){
+      const u=x+dx*j/panels,v=z+dz*j/panels
+      grid.push(u,0,v,u,h,v)
+      const col=flat(v+dz*.5/panels>0?blue:orange)
+      for(const y of [.07,h])box(wall,col,length*((j+.5)/panels-.5),y,0,length/panels,.11,.11)
+    }
+    for(let j=1;j<levels;j++)grid.push(x,h*j/levels,z,xx,h*j/levels,zz)
+    if(i%4===0||i%4===3)box(stadium,flat(z>0?blue:orange),x,h/2,z,.15,h,.15)
+  }
+  // Clip the roof mesh at the same facets as the walls.
+  for(const flip of [false,true]){
+    const extent=(flip?w:l)/2
+    for(let n=5-extent;n<extent;n+=5){
+      const ends=[]
+      for(let i=0;i<outline.length;i++){
+        const [x,z]=outline[i],[xx,zz]=outline[(i+1)%outline.length]
+        const t=flip?(n-x)/(xx-x):(n-z)/(zz-z)
+        if(t>=0&&t<1)ends.push(x+t*(xx-x),h,z+t*(zz-z))
+      }
+      if(ends.length===6)grid.push(...ends)
+    }
+  }
   for(const side of [-1,1]){
-    const end=group(stadium,0,0,side*(l/2+.08)),wall=group(stadium,side*(w/2+.08),0,0)
-    end.rotation.y=side===1?Math.PI:0
-    wall.rotation.y=-side*Math.PI/2
-    stand(end,w+1);stand(wall,l)
     const ring=group(scene,0,gz,side*gx)
     const color=side===1?blue:orange
+    const frame=solid(0x202737),trim=flat(color),stripe=flat(0xfff5dc)
+    const face=new T.MeshBasicMaterial({color,transparent:true,opacity:.28,depthWrite:false})
+    for(let i=0;i<4;i++){
+      const pivot=group(stadium,0,gz,side*(gx-inset))
+      pivot.rotation.z=i*Math.PI/2
+      const board=group(pivot,0,offset,0)
+      board.rotation.x=-side*Math.PI/4
+      box(board,face,0,0,0,bw,bh,.08)
+      for(const d of [-1,1]){
+        box(board,frame,0,d*bh/2,0,bw+.2,.22,.18)
+        box(board,frame,d*bw/2,0,0,.22,bh,.18)
+        box(board,trim,0,d*(bh/2-.17),0,bw,.14,.14)
+        box(board,trim,d*(bw/2-.17),0,0,.14,bh-.25,.14)
+        for(let k=-1;k<=1;k++){
+          box(board,trim,d*1.62,k*1.12,0,3.5,.08,.1).rotation.z=d*.33
+          box(board,stripe,d*.53,k*1.12-.39,0,1.12,.095,.12).rotation.z=d*.33
+        }
+      }
+    }
     mesh(ring,new T.TorusGeometry(gr,.24,10,96),solid(0x252932))
     mesh(ring,new T.TorusGeometry(gr-.14,.122,10,96),flat(color))
     for(let i=0;i<12;i++){
@@ -150,17 +219,11 @@ export function arena(scene,dims){
       glow(ring,color,2.8,Math.cos(angle)*gr,Math.sin(angle)*gr,0,.48)
     }
     bakeRing(ring)
-    const stripe=flat(color)
-    for(let k=0;k<2;k++){
-      box(stadium,stripe,0,h*k+.05,side*l/2,w,.1,.1)
-      for(let a of [-1,1])box(stadium,stripe,a*w/2,h*k+.05,side*l/4,.1,.1,l/2)
-    }
-    for(let a of [-1,1])box(stadium,stripe,a*w/2,h/2,side*l/2,.14,h,.14)
   }
   bake(stadium)
-  const cage=new T.BoxGeometry(w,h,l,w/5,h/5,l/5)
-  const lines=new T.LineSegments(new T.WireframeGeometry(cage),new T.LineBasicMaterial({color:0xc4d5fb,transparent:true,opacity:.105,depthWrite:false}))
-  lines.position.y=h/2
+  const cage=new T.BufferGeometry()
+  cage.setAttribute('position',new T.Float32BufferAttribute(grid,3))
+  const lines=new T.LineSegments(cage,new T.LineBasicMaterial({color:0xc4d5fb,transparent:true,opacity:.105,depthWrite:false}))
   scene.add(lines)
   const sun=new T.DirectionalLight(0xffdfa7,3.5)
   sun.position.set(4,8,-6)

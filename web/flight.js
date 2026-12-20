@@ -10,7 +10,6 @@ import {qRotate} from '../.upstream/sim/src/physics/math3d.ts'
 const frame=AIRCRAFT_PROFILES['multigp-pro-7']
 // Scale translation at the match boundary. Rates, RPM governor and
 // Betaflight time remain in the original 7-inch rig's units.
-const pace=1.2
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
 const pulse=x=>Math.round(1500+500*clamp(x,-1,1))
 export const defaults=[540,340,240]
@@ -75,6 +74,8 @@ export async function createFlight(rates=defaults){
   const ray=[1,0,0]
   const direction=[1,0,0]
   const cameraUp=[0,0,1]
+  const noseAxis=[1,0,0]
+  const facing=[1,0,0]
   const upRay=[0,0,-1]
   let trim=0
   function reset(){
@@ -86,6 +87,7 @@ export async function createFlight(rates=defaults){
   function advance(p,input){
     const {roll,pitch,yaw,throttle,radio,tilt,hold}=input
     const load=p[13]
+    const pace=1.2*(1+.15*Math.max(0,1-load))
     params.mass=frame.params.mass*(1+.18*load)
     for(let k=0;k<3;k++){
       params.bodyDragCdA[k]=frame.params.bodyDragCdA[k]*(1+.85*load)
@@ -114,6 +116,10 @@ export async function createFlight(rates=defaults){
     // Betaflight governs average RPM. Individual motors need headroom
     // above that target for differential roll, pitch and yaw corrections.
     for(let i=0;i<32;i++)loop.stepPhysics()
+    // Increase the response to lost lift, leaving the zero-acceleration
+    // hover point and the FC's angular dynamics alone. NED is down-positive.
+    const lostLift=body.velocity[2]+p[5]/pace
+    if(lostLift>0)body.velocity[2]+=lostLift*.22
     for(let k=0;k<3;k++){
       p[k]+=(body.position[k]*(k===2?-1:1)-p[k])*pace
       p[k+3]=body.velocity[k]*(k===2?-1:1)*pace
@@ -121,6 +127,8 @@ export async function createFlight(rates=defaults){
     ray[0]=Math.cos(tilt)
     ray[2]=-Math.sin(tilt)
     qRotate(direction,body.quat,ray)
+    qRotate(facing,body.quat,noseAxis)
+    facing[2]*=-1
     upRay[0]=ray[2]
     upRay[2]=-ray[0]
     qRotate(cameraUp,body.quat,upRay)
@@ -128,5 +136,5 @@ export async function createFlight(rates=defaults){
     p[6]=direction[0];p[7]=direction[1];p[8]=-direction[2]
     p[9]=hold?1:0
   }
-  return {advance,reset,body,fc,params,cameraUp}
+  return {advance,reset,body,fc,params,cameraUp,facing}
 }

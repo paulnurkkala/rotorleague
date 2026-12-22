@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {multiplayer} from './lan.js'
+import {tuner} from './tuner.js'
 import {arena} from './arena.js'
 import {racer,rival,orb,glow,blue,orange,bludgeon,explosion} from './models.js'
 import {weaponCount,weaponOffset,respawn,respawnTicks,heldWeapon,names,pilotStats,statsOffset} from './match.js'
@@ -43,6 +44,8 @@ const worker=new Worker('./worker.js',{type:'module'})
 let frame,soloFrame,mode='menu',ready=false,cage
 let sound=true,audio,motor,gain,shots,stadium,lastInput=''
 let wasRecover=false,wasPause=false,lastSent=0
+let practice=false
+const editor=tuner({apply:tuning=>send('tune',{tuning}),resume:play,exit:home})
 const lan=multiplayer({
   audio:enableAudio,
   receive(data,first){
@@ -140,10 +143,10 @@ function init(){
   restartAt=0
   replays.reset()
   $('notice').textContent='Initializing flight controller…'
-  $('lan').disabled=$('start').disabled=true
+  $('testFlight').disabled=$('lan').disabled=$('start').disabled=true
   $('controls').disabled=true
   teamSize.disabled=true
-  send('init',{input:sticks()||{tilt:pilot.tilt*Math.PI/180},rates:pilot.rates,teamSize:Number(teamSize.value)})
+  send('init',{input:sticks()||{tilt:pilot.tilt*Math.PI/180},rates:pilot.rates,tuning:pilot.tuning,teamSize:Number(teamSize.value)})
 }
 function failure(msg){
   $('notice').textContent='Flight controller unavailable. '+msg
@@ -151,12 +154,13 @@ function failure(msg){
 }
 worker.onerror=e=>failure(e.message)
 worker.onmessage=({data})=>{
+  if(data.tuned||data.tuneError)return editor.finish(data.tuned,data.tuneError)
   if(data.error)return failure(data.error)
   if(data.dimensions){
     cage=arena(scene,data.dimensions)
     init()
   }else if(data.ready){
-    teamSize.disabled=false
+    $('testFlight').disabled=teamSize.disabled=false
     ready=true;$('lan').disabled=$('start').disabled=false;$('controls').disabled=false
     $('notice').textContent=''
     if(rematch){rematch=false;play()}
@@ -166,7 +170,7 @@ worker.onmessage=({data})=>{
   }
 }
 function receive(data){
-    if(mode==='play'&&frame){
+    if(mode==='play'&&frame&&!data.practice){
       const me=data.me??0
       const s=data.world,prev=frame.world,k=statsOffset(me)
       const earned=s[k]-prev[k]
@@ -209,7 +213,7 @@ function play(){
     return
   }
   begin(input)
-  send('play',{input,botAim:Number(botAim.value)})
+  send('play',{input,practice,botAim:Number(botAim.value)})
 }
 function begin(input){
   enableAudio()
@@ -226,6 +230,12 @@ function pause(ended=false){
   if(mode!=='play')return
   mode=ended?'end':'pause';send('pause')
   $('board').hidden=true
+  if(practice){
+    mode='tuning'
+    clearKeys()
+    editor.open()
+    return
+  }
   standings($('summary'))
   shots?.stop()
   $('result').textContent=ended?(frame.world[5]?'Orange wins':'Blue wins'):'Paused'
@@ -244,6 +254,7 @@ function pause(ended=false){
 }
 function home(){
   if(lan.active){lan.close();return}
+  practice=false
   $('pause').close();$('home').hidden=false;$('hud').hidden=true
   mode='menu';init()
 }
@@ -256,6 +267,11 @@ $('resume').onclick=()=>{
 }
 $('watch').onclick=()=>replays.review(mode,sticks())
 $('start').onclick=play
+$('testFlight').onclick=()=>{
+  practice=true
+  play()
+  if(mode!=='play')practice=false
+}
 $('fullscreen').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
 $('sound').onclick=()=>{
   sound=!sound
@@ -290,6 +306,7 @@ window.addEventListener('keydown',e=>{
   if(mode!=='play')return
   e.preventDefault()
   if(e.code==='Tab'){
+    if(practice)return
     $('board').hidden=false
     return
   }
@@ -366,7 +383,7 @@ function renderFlight(replay=null){
   cage.material.opacity=.13
   for(let i=0;i<6;i++){
     const k=20+i*14,g=aircraft[i]
-    g.visible=(!onboard||i!==me)&&!s[respawn+i]
+    g.visible=!practice&&(!onboard||i!==me)&&!s[respawn+i]
     g.position.set(s[k+1],s[k+2],-s[k])
     bursts[i].update(g.position,(respawnTicks-s[respawn+i])/125)
     if(onboard&&i===me)bursts[i].g.visible=false
@@ -381,8 +398,11 @@ function renderFlight(replay=null){
     else g.rotation.set(-Math.asin(Math.max(-1,Math.min(1,s[axis+2]))),
       Math.atan2(s[axis+1],-s[axis]),stun*Math.PI*2+jolt*Math.sin(jolt*10)*.8,'YXZ')
   }
-  for(let i=0;i<weaponCount;i++)weapons[i].update(s,weaponOffset(i),onboard,me)
-  ball.visible=!onboard||s[3]!==me
+  for(let i=0;i<weaponCount;i++){
+    if(practice)weapons[i].g.visible=false
+    else weapons[i].update(s,weaponOffset(i),onboard,me)
+  }
+  ball.visible=!practice&&(!onboard||s[3]!==me)
   ball.position.set(s[9],s[10],-s[8])
   const charge=s[3]<0?0:s[30+14*s[3]]
   const flash=s[141]<0?0:Math.max(0,1-(s[0]-s[140])/90)
@@ -441,10 +461,13 @@ function render(ms){
   if(mode==='play'&&restartAt&&ms>=restartAt)play()
   if(mode==='play')poll()
   renderer.clear()
-  if((mode==='pause'||mode==='end')&&pilot.radio){
+  if((mode==='pause'||mode==='end'||mode==='tuning')&&pilot.radio){
     const input=sticks()
     if(input){
-      if(input.pause&&!wasPause)$('resume').click()
+      if(input.pause&&!wasPause){
+        if(mode==='tuning')editor.resume()
+        else $('resume').click()
+      }
       wasPause=!!input.pause
     }
   }

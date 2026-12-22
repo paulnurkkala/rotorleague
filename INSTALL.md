@@ -2,6 +2,31 @@
 
 Use this guide when setting up Paul's game on a new computer. Run commands from the repository root unless the step is about cloning. Preserve any existing local work. Installation does not require publishing anything.
 
+## Copy and paste for macOS or Linux
+
+Use a terminal with Git, Node.js 22+, npm and Python 3 with pip. The GitHub mirror requires repository access. On Paul's configured machines the Linode clone commands below keep Linode as the upstream.
+
+**Fresh GitHub install** — start in a folder where you want the new checkout.
+
+```sh
+git clone --branch master https://github.com/paulnurkkala/rotorleague.git rotorleague &&
+cd rotorleague &&
+npm ci &&
+npm run setup &&
+npm run lan
+```
+
+**Update** — stop the running host with Ctrl+C. Open a terminal inside an existing clean master checkout. This pulls its configured upstream, either Linode or GitHub.
+
+```sh
+git pull --ff-only &&
+npm ci &&
+npm run setup &&
+npm run lan
+```
+
+Open [the local lobby](http://127.0.0.1:5177) on the host. Have guests refresh the invite link after updating. This release changes the format of match data, so the host and all browsers need the same build.
+
 ## Joining a friend's match
 
 If somebody is already hosting, ask for the **LAN lobby** link. Open it in a desktop browser on the same network. Choose **Controls** first if using a transmitter. Then choose **LAN lobby**, enter a unique pilot name and press **Join lobby**. Guests only need the browser.
@@ -48,6 +73,12 @@ Setup fetches a pinned FPVsim revision and installs Zig 0.13.0 inside the checko
 2. Choose **2v2** or **3v3** (default) on the home screen for solo or a new lobby. Choose **LAN lobby** and enter a name. Send friends the **Invite pilots** address or use **Copy link**. The address is specific to the current network. A loopback address only works on the host.
 3. The first pilot is captain and can change **Team size** in the lobby before kickoff. Everyone joining uses the lobby setting. Choose **Start match** when ready. Doubles has four seats, one center and one wing per team. Triples has six seats. Switching to doubles requires four or fewer connected players. Bots fill free seats and replace pilots who leave. Later arrivals can join mid-match. Pilot stats follow the seat for that match.
 4. Blue attacks orange. Orange attacks blue. Hold Tab to see both teams. Esc opens a personal menu while everyone keeps flying. After results, the lobby returns automatically.
+
+### Test Flight and match timing
+
+Choose **Test flight** for an empty arena. Press Esc to pause and open the flight controller. Set center sensitivity, maximum rate, expo and PID gains for roll, pitch and yaw. Set throttle midpoint and throttle expo together. A linear throttle curve ignores midpoint. **Save & fly** applies the settings, restarts the aircraft and saves the tune in this browser for future flights, including LAN. **Resume** or Esc discards edits. Select **Restore defaults** followed by **Save & fly** to reset the tune.
+
+Every competitive kickoff freezes all pilots, balls and the game clock for a three-second countdown. At 0:00 the gold ball stays live through passes, catches and deflections until a goal or contact with the cage, floor or ceiling. A tie starts sudden death with a fresh kickoff. The next goal wins.
 
 ### Controller check
 

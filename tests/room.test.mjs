@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {room,controls} from '../scripts/room.mjs'
 import {createFlight} from '../public/flight.js'
 import {pack,unpack} from '../web/snapshot.js'
-import {latestKnockout,killer,respawn} from '../web/match.js'
+import {latestKnockout,killer,respawn,countdown,worldSize} from '../web/match.js'
 
 const wasm=new WebAssembly.Module(readFileSync('public/arena.wasm'))
 const input={roll:0,pitch:0,yaw:0,throttle:0,tilt:.3}
@@ -27,6 +27,12 @@ test('shared room handles teams, synchronized flight, a goal, results, departure
   assert.equal(match.phase,'lobby')
   match.message(a,{type:'start'},t)
   assert.equal(match.phase,'live')
+  function waitForGo(){
+    while(s[countdown])match.step(t+=Math.min(80,s[countdown]*4))
+  }
+  assert.equal(a.ws.packet[countdown],750)
+  waitForGo()
+  assert.equal(b.ws.packet[0],0)
   const x=s[62]
   for(let i=0;i<15;i++){
     match.message(b,{type:'input',input:{...input,pitch:1,slot:0}},t)
@@ -54,7 +60,9 @@ test('shared room handles teams, synchronized flight, a goal, results, departure
   assert.equal(s[0],tick)
   match.step(t+=80)
   assert.equal(s[4],0)
-  assert.equal(s[0],tick+4)
+  assert.equal(s[0],tick)
+  assert.equal(b.ws.packet[countdown],746)
+  waitForGo()
   match.leave(a)
   assert.equal(b.ws.status.captain,3)
   assert.equal(b.ws.status.pilots[0],null)
@@ -63,6 +71,9 @@ test('shared room handles teams, synchronized flight, a goal, results, departure
   assert.equal(c.ws.status.phase,'live')
   s[0]=74998
   match.step(t+=12)
+  assert.equal(match.phase,'live')
+  s.set([0,0,.81,0,0,-20],8)
+  match.step(t+=8)
   assert.equal(b.ws.packet[5],0)
   assert.equal(match.phase,'results')
   match.step(t+=9000)
@@ -102,7 +113,7 @@ test('captain can select doubles, four seats are enforced through late joins and
   assert.equal(join('G'),null)
 })
 test('orange pilots receive personal knockout feedback on blue opponents',()=>{
-  const s=new Float32Array(290)
+  const s=new Float32Array(worldSize)
   s[killer+1]=5
   s[respawn+1]=740
   assert.equal(latestKnockout(s,5),1)

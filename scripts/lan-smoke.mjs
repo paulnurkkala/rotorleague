@@ -1,6 +1,7 @@
 // Run against an empty test instance. Does not inject game state.
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
+import {countdown} from '../web/match.js'
 const host='http://127.0.0.1:'+(process.env.PORT||5177)
 const {urls}=await (await fetch(host+'/lan.json')).json()
 const guest=process.env.GUEST_URL||urls[0]||host
@@ -45,6 +46,9 @@ try{
   await a.screenshot({path:'build/lan-lobby.jpg'})
   await a.click('#kickoff')
   await Promise.all([a,b].map(p=>p.waitForSelector('#hud:visible')))
+  await b.waitForFunction(i=>window.state?.[i]>0,countdown)
+  assert.equal(await b.evaluate(()=>state[0]),0)
+  assert.equal(await a.evaluate(()=>state[0]),0)
   await b.waitForFunction(()=>window.state?.[0]>12)
   const spawn=await b.evaluate(()=>state[62])
   assert.ok(spawn>0)

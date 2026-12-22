@@ -1,7 +1,7 @@
 // Replay identical starting seeds for each aim setting, with all six
 // pilots controlled by the core. Run after building public/arena.wasm.
 import {readFileSync} from 'node:fs'
-import {worldSize,statsOffset,respawn,respawnTicks,weaponCount,weaponOffset,knockoutCount} from '../web/match.js'
+import {worldSize,statsOffset,respawn,respawnTicks,weaponCount,weaponOffset,knockoutCount,countdown} from '../web/match.js'
 
 const c=new WebAssembly.Instance(new WebAssembly.Module(readFileSync('public/arena.wasm'))).exports
 const matches=Number(process.argv[2]??32)
@@ -14,6 +14,7 @@ function simulate(level){
     const s=new Float32Array(c.memory.buffer,c.arena_reset_seeded(0,seed),worldSize)
     c.arena_set_bot_aim(level)
     for(let tick=0;tick<375000&&s[5]<0;tick++){
+      if(s[countdown]){c.arena_step();continue}
       const carrier=s[3],k=statsOffset(carrier)
       const shots=s[k+2],on=s[k+3]
       c.arena_step()

@@ -2,7 +2,8 @@ import {readFile} from 'node:fs/promises'
 import {randomInt} from 'node:crypto'
 import {WebSocketServer,WebSocket} from 'ws'
 import {createFlight} from '../public/flight.js'
-import {worldSize,respawn,heldWeapon} from '../web/match.js'
+import {worldSize,respawn,heldWeapon,countdown} from '../web/match.js'
+import {tuning} from '../web/tuning.js'
 import {pack} from '../web/snapshot.js'
 
 const neutral=tilt=>({pitch:0,roll:0,yaw:0,throttle:0,tilt,hold:false,radio:false})
@@ -96,7 +97,7 @@ export function room(core){
       s.input=input
       s.last=now
     }
-    if(data.type==='recover'&&now>=s.recoverAt&&!world[4]&&!world[104+i]&&!world[116+i]&&!world[respawn+i]){
+    if(data.type==='recover'&&now>=s.recoverAt&&!world[4]&&!world[countdown]&&!world[104+i]&&!world[116+i]&&!world[respawn+i]){
       core.arena_recover(i)
       reset(s)
       s.recoverAt=now+1000
@@ -111,13 +112,13 @@ export function room(core){
     // Bound catch-up after host sleep. A goal freezes all clients for
     // the same 500 restart ticks. Nobody can pause somebody else's clock.
     clock=Math.max(clock,now-80)
-    const tick=world[0]
+    const tick=world[0],before=world[countdown]
     while(now-clock>=4){
       clock+=4
-      const restarting=world[4]
+      const frozen=world[4]||world[countdown]
       for(const s of order){
         const i=s.slot
-        if(restarting||world[respawn+i]||world[104+i]||world[116+i]){s.tap=false;continue}
+        if(frozen||world[respawn+i]||world[104+i]||world[116+i]){s.tap=false;continue}
         if(now-s.last>650){s.input=neutral(s.input.tilt);s.last=now}
         const p=world.subarray(20+i*14,34+i*14)
         s.flight.advance(p,s.input)
@@ -127,7 +128,7 @@ export function room(core){
       }
       for(const s of order)if(world[respawn+s.slot]===1)reset(s)
       core.arena_step()
-      if(restarting&&!world[4])for(const s of order)reset(s)
+      if(world[countdown]===750)for(const s of order)reset(s)
       if(world[5]>=0){
         phase='results'
         finishAt=now+9000
@@ -136,7 +137,7 @@ export function room(core){
         return
       }
     }
-    if(world[0]!==tick||world[4])publish()
+    if(world[0]!==tick||world[4]||world[countdown]!==before)publish()
   }
   return {step,join,leave,message,seats,world,get phase(){return phase},get capacity(){return teamSize*2}}
 }
@@ -180,11 +181,13 @@ export async function createLobby(){
       if(reserved.size>=match.capacity)return reject('All '+match.capacity+' seats are in use. Try again when a pilot leaves.')
       if(match.phase==='results')return reject('Match just ended. Try again in a few seconds.')
       const rates=data.rates
-      if(!Array.isArray(rates)||rates.length!==3||!rates.every(n=>Number.isFinite(n)&&n>=200&&n<=1200))return reject('Invalid flight rates.')
+      if(!Array.isArray(rates))return reject('Invalid flight rates.')
+      let config
+      try{config=tuning(rates,data.tuning)}catch(err){return reject(err.message)}
       key=name.toLowerCase()
       reserved.add(key)
       try{
-        const flight=await createFlight(rates)
+        const flight=await createFlight(rates,config)
         if(ws.readyState!==WebSocket.OPEN)return
         const tilt=Number.isFinite(data.tilt)?clamp(data.tilt,0,Math.PI/3):.33
         seat=match.join(ws,name,flight,tilt,data.teamSize)

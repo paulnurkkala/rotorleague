@@ -11,6 +11,7 @@ constexpr int duration=300*250;
 Match game;
 unsigned external;
 int teamSize=3;
+bool practice, goldAtCage;
 int immune, thrower, lock, lastCarrier;
 int receiver, passTicks;
 int cooldown[6], passTeam;
@@ -138,6 +139,7 @@ void kickoff(){
   game.scorer=game.assister=-1;
   immune=lock=0;
   game.kickoffAge=0;
+  game.countdown=750;
   passTicks=0;
   passTeam=receiver=-1;
   game.releaseSlot=-1;
@@ -209,8 +211,9 @@ void wall(float& x,float& v,float lo,float hi,float bounce){
   if(x<lo){x=lo;v=maxf(v,-bounce*v);}
   if(x>hi){x=hi;v=minf(v,-bounce*v);}
 }
-void bounds(Vec& p,Vec& v,float r,float bounce,float vertical=.88f){
+bool bounds(Vec& p,Vec& v,float r,float bounce,float vertical=.88f){
   const float a=game.length*.5f,b=game.width*.5f;
+  bool cage=p.x<=-a+r||p.x>=a-r||p.y<=-b+r||p.y>=b-r||p.z<=r||p.z>=game.height-r;
   wall(p.x,v.x,-a+r,a-r,bounce);
   wall(p.y,v.y,-b+r,b-r,bounce);
   // Three tangent planes per corner, at 22.5, 45 and 67.5 degrees.
@@ -222,6 +225,7 @@ void bounds(Vec& p,Vec& v,float r,float bounce,float vertical=.88f){
                         {sx*.38268343f,sy*.92387953f,0}};
     for(Vec n:facets){
       float depth=dot(p-center,n)-game.corner+r;
+      if(depth>=0)cage=true;
       if(depth<=0)continue;
       p=p-n*depth;
       v=v-n*((1+bounce)*maxf(0,dot(n,v)));
@@ -231,7 +235,7 @@ void bounds(Vec& p,Vec& v,float r,float bounce,float vertical=.88f){
   for(float side=-1;side<=1;side+=2){
     if(p.x*side<game.goalX-6)continue;
     Vec c={side*game.goalX,0,game.goalZ};
-    // Four two-sided finite boards at 45 degrees. Closest point on
+    // Three two-sided finite boards at 45 degrees. Closest point on
     // the rectangle also handles the lips and corners at high speed.
     for(int k=0;k<3;k++){
       float dir=k%2?-1.f:1.f;
@@ -257,6 +261,7 @@ void bounds(Vec& p,Vec& v,float r,float bounce,float vertical=.88f){
       v=v-n*((1+bounce)*minf(0,dot(n,v)));
     }
   }
+  return cage;
 }
 // The launch frame sets the spin axis once. Lift bends with the ball's
 // velocity, decaying as drag takes speed out of the shot.
@@ -264,12 +269,12 @@ Vec backspin(int i){
   const Pilot& p=game.pilots[i];
   return cross(unit(p.aim),cameraUp[i])*(p.charge*spinLift/38);
 }
-void drift(Vec& p,Vec& v,float step,Vec rotation){
+bool drift(Vec& p,Vec& v,float step,Vec rotation){
   v=v+cross(rotation,limit(v,38))*step;
   v.z-=gravity*step;
   v=v*(1-drag*step);
   p=p+v*step;
-  bounds(p,v,radius,.85f);
+  return bounds(p,v,radius,.85f);
 }
 Vec launch(const Pilot& p){return unit(p.aim)*(12+26*p.charge)+p.vel*.65f;}
 Vec socket(const Pilot& p){
@@ -337,7 +342,6 @@ void score(int team){
     }
   }
   game.lastGoal=team;
-  if(game.tick>=duration)game.winner=team;
   game.restart=500;
 }
 // Earliest contact of two moving spheres in this tick, or 2 for no hit.
@@ -376,7 +380,7 @@ void ballStep(){
     p.charge=0;
   }
   Vec old=game.ball;
-  drift(game.ball,game.velocity,dt,spin);
+  goldAtCage=drift(game.ball,game.velocity,dt,spin);
   // Earliest swept intersection, relative to each moving pilot.
   float first=2;
   int next=-1;
@@ -414,7 +418,7 @@ void ballStep(){
   glancing[next]=45;
   passTicks=0;
   receiver=-1;
-  bounds(game.ball,game.velocity,radius,.85f);
+  goldAtCage|=bounds(game.ball,game.velocity,radius,.85f);
   deflection(next);
 }
 void destroyPilot(int i,int k,Vec impact,Vec contactPoint){
@@ -847,6 +851,7 @@ RL Match* arena_reset_seeded(unsigned mask,unsigned seed){
   return arena_reset_teams(mask,seed,3);
 }
 RL Match* arena_reset_teams(unsigned mask,unsigned seed,int pilotsPerTeam){
+  practice=false;
   teamSize=pilotsPerTeam==2?2:3;
   arena_set_bot_aim(1);
   rng=seed;
@@ -861,14 +866,29 @@ RL Match* arena_reset_teams(unsigned mask,unsigned seed,int pilotsPerTeam){
   kickoff();
   return &game;
 }
+RL Match* arena_test_flight(){
+  arena_reset(1);
+  practice=true;
+  game.countdown=0;
+  starts[0]={-23,0,game.goalZ};
+  spawn(0);
+  for(int i=1;i<6;i++)game.respawn[i]=-1;
+  return &game;
+}
 RL void arena_recover(int slot){
-  if(slot<0||slot>=6||game.restart||game.winner>=0||unavailable(slot)||game.bump[slot])return;
+  if(slot<0||slot>=6||game.restart||game.countdown||game.winner>=0||unavailable(slot)||game.bump[slot])return;
   dropWeapon(slot);
   if(game.owner==slot){game.owner=-1;thrower=slot;lock=100;spin={};assistant=-1;}
   spawn(slot);
 }
 RL void arena_step(){
   if(game.winner>=0)return;
+  if(practice){
+    Pilot& p=game.pilots[0];
+    bounds(p.pos,p.vel,.42f,.38f);
+    return;
+  }
+  if(game.countdown>0){game.countdown--;return;}
   if(game.restart>0){
     if(--game.restart==0)kickoff();
     return;
@@ -916,10 +936,23 @@ RL void arena_step(){
   }
   for(int i=0;i<6;i++)for(int j=i+1;j<6;j++)contact(i,j);
   Vec oldBall=game.ball;
+  goldAtCage=false;
   ballStep();
   if(!game.restart)for(int k=0;k<5;k++)bludgeonStep(k,oldBall);
   for(int i=0;i<6;i++)previous[i]=game.pilots[i].pos;
-  if(game.tick>=duration&&game.blue!=game.orange)game.winner=game.blue>game.orange?0:1;
+  if(game.tick<duration)return;
+  // Only the real gold ball ends the last play. A held ball can touch
+  // the cage too. Test its socket without moving it off the carrier.
+  if(!game.overtime&&game.owner>=0){
+    Vec pos=game.ball,v={};
+    goldAtCage|=bounds(pos,v,radius,0);
+  }
+  if(!game.restart&&(game.overtime||!goldAtCage))return;
+  if(game.blue!=game.orange)game.winner=game.blue>game.orange?0:1;
+  else{
+    game.overtime=1;
+    if(!game.restart)kickoff(); // a tying goal already queued its own kickoff
+  }
 }
 RL void arena_forecast(int slot,float seconds,Vec* out){
   if(!out||slot<0||slot>=6)return;

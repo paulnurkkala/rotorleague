@@ -28,6 +28,12 @@ function inputName(key){
 function source(){
   $('source').textContent=pilot.radio?(pilot.spring?'GAMEPAD':'USB RADIO'):'KEYBOARD'
 }
+export function saveTuning(config){
+  pilot.rates=config.rates.slice()
+  pilot.tuning=config
+  localStorage.setItem('rotor-profile',JSON.stringify(pilot))
+  if(pilot.radio&&pilot.layout)localStorage.setItem('rotor-calibration:'+pilot.layout,JSON.stringify(pilot))
+}
 function show(next){
   page=next
   const keys=next==='keyboard'
@@ -233,6 +239,11 @@ export function configure(onSave){
         $('error').textContent='Choose maximum rates between 200 and 1200°/s.'
         return
       }
+      if(draft.tuning?.center.some((n,i)=>n>draft.rates[i])){
+        $('error').textContent='Max rates must reach your center sensitivity. Adjust center in Test Flight.'
+        return
+      }
+      draft.tuning=draft.tuning??null
       Object.assign(draft,{radio:true,id:g.id,layout:layout(g),index:g.index,spring:spring(),assisted:spring()&&$('assist').value==='level'})
       localStorage.setItem(profileKey(g),JSON.stringify(draft))
       Object.assign(pilot,draft)

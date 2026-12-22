@@ -1,3 +1,4 @@
+import {countdown,overtime} from './match.js'
 // Short procedural cues use the same AudioContext as the motors and throws.
 export function matchSound(ctx){
   const crowd=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*1.65),ctx.sampleRate)
@@ -38,10 +39,16 @@ export function matchSound(ctx){
     notes.forEach((hz,i)=>note(hz,hz,.68,.075,i*.14,'triangle'))
   }
   function update(s,prev,me=0){
+    const count=Math.ceil(s[countdown]/250)
+    if(count!==Math.ceil(prev[countdown]/250)){
+      if(count)note(430,480,.12,.07)
+      else note(720,1100,.28,.09)
+    }
+    if(s[countdown])return
     if(s[4]||prev[4])return
     const sec=Math.ceil(s[7])
     if(sec!==Math.ceil(prev[7])&&sec<=10){
-      if(!sec&&s[5]<0)for(let i=0;i<3;i++)note(440,660,.29,.07,i*.15)
+      if(!sec&&!s[overtime]&&s[5]<0)note(440,330,.32,.07)
       else if(sec)note(sec>3?660:880,510,.14,.045)
     }
     // A sharp change in free flight signals contact with the rim, cage

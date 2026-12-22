@@ -109,7 +109,7 @@ export function multiplayer({audio,receive,waiting,quit}){
     const ws=socket=new WebSocket(url)
     ws.binaryType='arraybuffer'
     const timeout=setTimeout(()=>{if(socket===ws&&me<0)close('No response. Check your LAN connection and retry.')},12000)
-    ws.onopen=()=>{if(socket===ws)send({type:'join',name,rates:pilot.rates,tilt:input.tilt,teamSize:Number($('teamSize').value)})}
+    ws.onopen=()=>{if(socket===ws)send({type:'join',name,rates:pilot.rates,tuning:pilot.tuning,tilt:input.tilt,teamSize:Number($('teamSize').value)})}
     ws.onmessage=({data})=>{
       if(socket!==ws)return
       if(typeof data==='string'){

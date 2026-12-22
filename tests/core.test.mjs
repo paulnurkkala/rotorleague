@@ -2,13 +2,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {worldSize,weaponOffset,weaponCount,respawn,killer,knockoutCount,latestKnockout,
-  lane,kickoffAge,scorer,assister,pilotStats} from '../web/match.js'
+  lane,kickoffAge,scorer,assister,pilotStats,countdown,overtime} from '../web/match.js'
 const module=new WebAssembly.Module(readFileSync('public/arena.wasm'))
 function setup(mask=63,opening=false){
   const c=new WebAssembly.Instance(module).exports
   const s=new Float32Array(c.memory.buffer,c.arena_reset(mask),worldSize)
   const p=s.subarray(20,34)
-  const run=(n=1)=>{for(let i=0;i<n;i++)c.arena_step()}
+  // Physics fixtures count live and goal-restart ticks, skipping the preflight hold.
+  const run=(n=1)=>{for(let i=0;i<n;i++){
+    while(s[countdown])c.arena_step()
+    c.arena_step()
+  }}
   const spawn3=s.slice(62,65)
   if(!opening)positionForPlay(s,run)
   return {c,s,p,run,spawn3}
@@ -27,6 +31,73 @@ function clearLane(s){
   for(let i=1;i<6;i++)s.set([-44,i*3,18],20+14*i)
   for(let i=0;i<weaponCount;i++)s.set([-37,i*3,30,0,0,0],weaponOffset(i))
 }
+test('kickoff freezes the whole world for 750 ticks at the start and after scoring',()=>{
+  const {c,s}=setup(63,true)
+  for(const start of [0,1]){
+    const frozen=s.slice(0,countdown)
+    assert.equal(s[0],start)
+    for(let n=750;n>0;n--){
+      assert.equal(s[countdown],n)
+      c.arena_step()
+    }
+    assert.equal(s[countdown],0)
+    assert.deepEqual(s.slice(0,countdown),frozen)
+    s.set([50.75,0,16,30,0,0],8)
+    c.arena_step()
+    for(let n=0;n<500;n++)c.arena_step()
+  }
+})
+test('0:00 stays live across a catch and a preview until gold touches the cage',()=>{
+  for(const wall of [[59.18,16,16,20,0,0],[0,-34.19,15,0,-20,0],[0,0,.81,0,0,-20],[0,0,47.19,0,0,20],[55.9,30.9,16,20,20,0]]){
+    const {s,c,run}=setup()
+    s[1]=2;s[0]=74999
+    s[3]=0
+    run(500)
+    c.arena_shot(0)
+    assert.equal(s[7],0)
+    assert.equal(s[5],-1)
+    s[3]=-1
+    s.set(wall,8)
+    run()
+    assert.equal(s[5],0)
+  }
+})
+test('late scores use the resulting scoreline, with sudden death after a tying goal or tied wall',()=>{
+  for(const [blue,orange,goal,winner] of [[0,0,true,0],[0,2,true,1],[0,1,true,-1],[0,0,false,-1]]){
+    const {s,run}=setup()
+    s[0]=74998;s[1]=blue;s[2]=orange
+    s.set([0,0,30,0,0,0],8)
+    run(30)
+    assert.equal(s[5],-1)
+    s.set(goal?[50.75,0,16,30,0,0]:[0,0,.81,0,0,-20],8)
+    run()
+    assert.equal(s[5],winner)
+    if(winner!==-1)continue
+    if(goal)run(500)
+    assert.equal(s[overtime],1)
+    assert.equal(s[countdown],750)
+    s.set([0,0,.81,0,0,-20],8)
+    run()
+    assert.equal(s[5],-1)
+    s.set([-50.75,0,16,-30,0,0],8)
+    run()
+    assert.equal(s[5],1)
+  }
+})
+test('test flight keeps the arena bounds without a clock, pickup or opponent',()=>{
+  const {s,c,run,p}=setup()
+  c.arena_test_flight()
+  p.set([61,0,16,20,0,0])
+  run(1000)
+  assert.equal(s[countdown],0)
+  assert.equal(s[0],0)
+  assert.ok(p[0]<60&&p[3]<0)
+  p.set(s.slice(8,11))
+  run()
+  assert.equal(s[3],-1)
+  c.arena_recover(0)
+  assert.deepEqual([...p.slice(0,3)],[-23,0,16])
+})
 test('doubles keeps one center and one wing per side through goals and disables the extra seats',()=>{
   const {c,s,run}=setup(0,true)
   for(let seed=1;seed<=10;seed++){

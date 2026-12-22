@@ -6,22 +6,22 @@ import {AIRCRAFT_PROFILES,aircraftFcConfigCommands} from '../.upstream/sim/src/p
 import {DAMAGE_PRESETS} from '../.upstream/sim/src/physics/damage-policy.ts'
 import {TALL_GRASS_PATCHES} from '../.upstream/sim/src/map/grass.ts'
 import {qRotate} from '../.upstream/sim/src/physics/math3d.ts'
+import {defaults,tuning} from './tuning.js'
+export {defaults}
 
 const frame=AIRCRAFT_PROFILES['multigp-pro-7']
 // Scale translation at the match boundary. Rates, RPM governor and
 // Betaflight time remain in the original 7-inch rig's units.
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
 const pulse=x=>Math.round(1500+500*clamp(x,-1,1))
-export const defaults=[540,340,240]
 // Simulator-only tune for the 7-inch inertia and rotor model. Keep D
 // authority at high throttle and limit I buildup on large rate steps.
 const tune={
-  p_roll:64,i_roll:68,d_roll:48,d_max_roll:58,f_roll:90,
-  p_pitch:58,i_pitch:65,d_pitch:44,d_max_pitch:54,f_pitch:85,
-  p_yaw:85,i_yaw:90,f_yaw:195,
+  f_roll:90,f_pitch:85,f_yaw:195,
   iterm_relax:'RPY',iterm_relax_cutoff:5,feedforward_boost:5,tpa_rate:20
 }
-export async function createFlight(rates=defaults){
+export async function createFlight(rates=defaults,settings){
+  const config=tuning(rates,settings)
   TALL_GRASS_PATCHES.length=0
   const url=new URL('./bf/bf_sitl.mjs',import.meta.url)
   const factory=(await import(url.href)).default
@@ -37,9 +37,13 @@ export async function createFlight(rates=defaults){
   const commands=['aux 0 0 0 1700 2100 0 0','set motor_poles = 14','set dshot_bidir = ON',
     'set small_angle = 180','set rates_type = ACTUAL',...aircraftFcConfigCommands(frame.id)]
   for(const [i,axis] of ['roll','pitch','yaw'].entries()){
-    commands.push('set '+axis+'_rc_rate = 20','set '+axis+'_expo = '+(i===2?0:10),
-      'set '+axis+'_srate = '+Math.round(clamp(rates[i],200,1200)/10))
+    commands.push('set '+axis+'_rc_rate = '+config.center[i]/10,
+      'set '+axis+'_expo = '+config.expo[i],'set '+axis+'_srate = '+config.rates[i]/10)
+    for(const term of ['p','i','d'])commands.push('set '+term+'_'+axis+' = '+config[term][i])
+    const dMax=Math.min(250,Math.round(config.d[i]*[58/48,54/44,0][i]))
+    commands.push('set d_max_'+axis+' = '+dMax)
   }
+  commands.push('set thr_mid = '+config.mid,'set thr_expo = '+config.throttleExpo)
   for(const [field,value] of Object.entries(tune))commands.push('set '+field+' = '+value)
   for(const cmd of commands){
     const reply=fc.cliCommand(cmd)
@@ -137,5 +141,5 @@ export async function createFlight(rates=defaults){
     p[6]=direction[0];p[7]=direction[1];p[8]=-direction[2]
     p[9]=hold?1:0
   }
-  return {advance,reset,body,fc,params,cameraUp,facing}
+  return {advance,reset,body,fc,params,cameraUp,facing,config}
 }

@@ -1,6 +1,6 @@
 import {worldSize,heldWeapon} from './match.js'
 
-// The first 290 floats are the unmodified arena ABI. One sight per slot,
+// The first worldSize floats are the unmodified arena ABI. One sight per slot,
 // one trajectory for the single gold ball, and six aircraft records.
 const aimBase=worldSize,shotBase=aimBase+18,flightBase=shotBase+95
 export const packetSize=flightBase+6*6

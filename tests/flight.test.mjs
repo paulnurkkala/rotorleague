@@ -1,8 +1,31 @@
 import {createFlight} from '../public/flight.js'
-import {worldSize,lane} from '../web/match.js'
+import {worldSize,lane,countdown} from '../web/match.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFileSync} from 'node:fs'
+test('custom Actual rates and throttle curves change the real SITL response',async()=>{
+  const input={roll:0,pitch:0,yaw:0,throttle:.6,tilt:0,radio:true}
+  const speeds=[]
+  for(const config of [{},{mid:40,throttleExpo:45,expo:[20,10,0],p:[60,60,90]}]){
+    const flight=await createFlight([360,340,240],config)
+    const p=new Float32Array(14)
+    p[2]=20
+    for(let i=0;i<200;i++)flight.advance(p,input)
+    speeds.push(p[5])
+    let peak=0
+    for(let i=0;i<100;i++){
+      flight.advance(p,{...input,roll:1})
+      peak=Math.max(peak,flight.body.omega[0]*180/Math.PI)
+    }
+    assert.ok(Math.abs(peak-360)<15)
+  }
+  assert.ok(Math.abs(speeds[0]-speeds[1])>.3)
+})
+test('invalid tuning never reaches the flight controller',async()=>{
+  await assert.rejects(createFlight(undefined,{p:[60,'90',2]}),/Check P/)
+  await assert.rejects(createFlight(undefined,{mid:102}),/Throttle/)
+  await assert.rejects(createFlight(undefined,{center:[600,200,200]}),/Center/)
+})
 test('7-inch Betaflight SITL arms, hovers, tips forward and respects governor',async()=>{
   const f=await createFlight()
   assert.equal(f.fc.armed,true)
@@ -90,6 +113,7 @@ test('an assisted sprint can win kickoff and throw before the first tackle',asyn
   const {instance:{exports:c}}=await WebAssembly.instantiate(readFileSync('public/arena.wasm'))
   const s=new Float32Array(c.memory.buffer,c.arena_reset_seeded(1,3),worldSize)
   assert.equal(s[lane],0)
+  while(s[countdown])c.arena_step()
   const p=s.subarray(20,34)
   const controls={roll:0,pitch:1,yaw:0,throttle:0,tilt:19*Math.PI/180}
   const advance=()=>{f.advance(p,controls);s.set(f.facing,122);c.arena_set_up(0,...f.cameraUp);c.arena_step()}

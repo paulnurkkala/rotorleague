@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {shotGraphics} from './shot-fx.js'
 import {heldWeapon,weaponCount,weaponOffset,respawn,respawnTicks,killer,knockoutCount,latestKnockout,
-  names,statsOffset,lane,kickoffAge,scorer,assister} from './match.js'
+  names,statsOffset,lane,kickoffAge,scorer,assister,countdown,overtime} from './match.js'
 const team=['#55ddff','#ff865c']
 const yellow='#ffdf46'
 const v=new T.Vector3()
@@ -75,6 +75,19 @@ export function hud(canvas,camera,data){
   function dot(X,Y,r,col,stroke=false){
     c.beginPath();c.arc(X,Y,r,0,tau)
     if(stroke){c.lineWidth=2;c.strokeStyle=col;c.stroke()}else{c.fillStyle=col;c.fill()}
+  }
+  if(data.practice){
+    c.fillStyle='#091120df'
+    c.fillRect(x-150,19,300,51)
+    text('TEST FLIGHT',x,35,'#d0ff33','italic 900 23px Race')
+    text('ESC  /  FLIGHT CONTROLLER',x,56,'#e2eaff','500 12px Mono')
+    dot(x,y,2.5,'white')
+    dot(x,y,11,'#ffffffaa',true)
+    if(data.showTilt)text('TILT '+Math.round(data.tilt*180/Math.PI)+'°',x,y-50)
+    const speed=Math.round(Math.hypot(p[3],p[4],p[5])*3.6)
+    text(speed+' KM/H    '+p[2].toFixed(1)+' M    '+Math.round(data.rpm)+' RPM',x,h-44,'white','500 15px Mono')
+    text('R  /  RECOVER',x,h-21,'#d0ff33','500 11px Mono')
+    return
   }
   function project(n,e,a){
     v.set(e,a,-n).applyMatrix4(camera.matrixWorldInverse)
@@ -247,9 +260,23 @@ export function hud(canvas,camera,data){
     c.fillStyle=team[k];c.fillRect(X-26,18,52,44)
     text(state[k+1],X,40,'#10182a','bold 27px Cond')
   }
-  text(sec?Math.floor(sec/60)+':'+num(sec%60):'OT',x,40,sec>10?'white':sec?'#ff8d62':'#d0ff33','bold 25px Cond')
-  if(!sec&&state[5]<0&&state[0]<75750&&!state[4]){
-    text('SUDDEN DEATH',x,h*.26,'#d0ff33','italic 900 40px Race')
+  text(state[overtime]?'OT':Math.floor(sec/60)+':'+num(sec%60),x,40,sec>10?'white':sec?'#ff8d62':'#d0ff33','bold 25px Cond')
+  if(!sec&&state[5]<0&&!state[4]&&!state[overtime]){
+    text('LAST PLAY',x,82,'#d0ff33','italic 900 23px Race')
+  }
+  if(!state[4]&&(state[countdown]||state[kickoffAge]<105)){
+    const n=Math.ceil(state[countdown]/250)
+    const cy=h*.32
+    c.save()
+    c.globalAlpha=n?1:1-state[kickoffAge]/105
+    if(n){
+      dot(x,cy,47,'#091424d9')
+      c.beginPath();c.arc(x,cy,47,-tau/4,-tau/4+tau*((state[countdown]-1)%250+1)/250)
+      c.lineWidth=4;c.strokeStyle='#d0ff33';c.stroke()
+      text(state[overtime]?'SUDDEN DEATH':'KICKOFF',x,cy-64,'white','bold 19px Cond')
+    }
+    text(n||'GO!',x,cy,n?'white':'#d0ff33','italic 900 68px Race')
+    c.restore()
   }
   if(state[4]){
     text(state[6]?'ORANGE SCORES':'BLUE SCORES',x,h*.33,'white','italic 900 56px Race')

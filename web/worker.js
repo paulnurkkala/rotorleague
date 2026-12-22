@@ -51,7 +51,7 @@ onmessage=async({data})=>{
           flight=await createFlight(data.rates)
           rates=data.rates
         }
-        core.arena_reset_seeded(1,Math.floor(Math.random()*4294967296))
+        core.arena_reset_teams(1,Math.floor(Math.random()*4294967296),data.teamSize)
         flight.reset()
         input=data.input
         queuedTap=false

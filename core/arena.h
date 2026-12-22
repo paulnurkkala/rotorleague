@@ -29,7 +29,7 @@ struct Match {
   float releaseTick, releaseSlot, releasePower;
   Vec releasePos;
   Bludgeon bludgeons[5];
-  float respawn[6], killer[6];
+  float respawn[6], killer[6]; // respawn -1 marks a seat outside the selected team size
   float corner;
   float boardInset,boardOffset,boardWidth,boardHeight;
   float knockoutCount[6]; // victim's order among knockouts from the same throw
@@ -43,6 +43,7 @@ RL Vec* arena_aim(int slot);
 RL void arena_set_up(int slot,float north,float east,float up);
 RL Match* arena_reset(unsigned externalMask);
 RL Match* arena_reset_seeded(unsigned externalMask,unsigned seed);
+RL Match* arena_reset_teams(unsigned externalMask,unsigned seed,int pilotsPerTeam);
 RL void arena_set_bot_aim(int level); // after reset: 0 relaxed, 1 standard, 2 sharp
 RL void arena_set_external(int slot,int enabled); // transfer a live seat between bot and pilot
 RL void arena_step();

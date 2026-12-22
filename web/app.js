@@ -12,6 +12,12 @@ import {matchSound} from './match-sound.js'
 
 const $=s=>document.getElementById(s)
 const botAim=$('botAim')
+const teamSize=$('teamSize')
+if(localStorage.getItem('rotor-team-size')==='2')teamSize.value='2'
+teamSize.onchange=()=>{
+  localStorage.setItem('rotor-team-size',teamSize.value)
+  if(ready)init()
+}
 const savedAim=localStorage.getItem('rotor-bot-aim')
 if(['0','1','2'].includes(savedAim))botAim.value=savedAim
 botAim.onchange=()=>localStorage.setItem('rotor-bot-aim',botAim.value)
@@ -90,8 +96,9 @@ const replays=replayControls({
 })
 function standings(element){
   const rows=names.map((name,i)=>{
+    if(frame.world[respawn+i]<0)return ''
     const a=pilotStats(frame.world,i)
-    return `<tr class="${i<3?'blue':'orange'}${i===(frame.me??0)?' me':''}"><td></td><td>${a.points}</td>
+    return `<tr data-slot="${i}" class="${i<3?'blue':'orange'}${i===(frame.me??0)?' me':''}"><td></td><td>${a.points}</td>
       <td>${a.goals}</td><td>${a.assists}</td><td>${a.onTarget}/${a.attempts} <small>${a.accuracy}</small></td>
       <td>${a.saves} <small>${a.saveShare}</small></td><td>${a.knockouts}</td></tr>`
   })
@@ -100,7 +107,7 @@ function standings(element){
     Goal +100 · Save +80 · Knockout +40 · Assist +25 · On target +10</caption>
     <thead><tr><th>Pilot</th><th>Pts</th><th>Goals</th><th>Assists</th><th>On target</th><th>Saves</th><th>KOs</th></tr></thead>
     <tbody>${rows.join('')}</tbody></table>`
-  element.querySelectorAll('tbody tr').forEach((row,i)=>row.cells[0].textContent=names[i])
+  element.querySelectorAll('tbody tr').forEach(row=>row.cells[0].textContent=names[row.dataset.slot])
 }
 function tone(freq,duration=.18){
   if(!audio||!sound)return
@@ -135,7 +142,8 @@ function init(){
   $('notice').textContent='Initializing flight controller…'
   $('lan').disabled=$('start').disabled=true
   $('controls').disabled=true
-  send('init',{input:sticks()||{tilt:pilot.tilt*Math.PI/180},rates:pilot.rates})
+  teamSize.disabled=true
+  send('init',{input:sticks()||{tilt:pilot.tilt*Math.PI/180},rates:pilot.rates,teamSize:Number(teamSize.value)})
 }
 function failure(msg){
   $('notice').textContent='Flight controller unavailable. '+msg
@@ -148,6 +156,7 @@ worker.onmessage=({data})=>{
     cage=arena(scene,data.dimensions)
     init()
   }else if(data.ready){
+    teamSize.disabled=false
     ready=true;$('lan').disabled=$('start').disabled=false;$('controls').disabled=false
     $('notice').textContent=''
     if(rematch){rematch=false;play()}

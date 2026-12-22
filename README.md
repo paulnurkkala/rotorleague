@@ -1,6 +1,6 @@
 # Rotor League
 
-A 3v3 FPV drone sport for solo or LAN play. The higher score after five minutes wins. Ties go to sudden death.
+A 2v2 or 3v3 FPV drone sport for solo or LAN play. The higher score after five minutes wins. Ties go to sudden death.
 
 **New machine?** Follow [INSTALL.md](INSTALL.md) for the Windows, macOS and Linux setup and playtest checklist.
 
@@ -8,7 +8,7 @@ A 3v3 FPV drone sport for solo or LAN play. The higher score after five minutes 
 
 After setup, run `npm run lan` on one host. Open [the host game](http://127.0.0.1:5177), choose **LAN lobby**, enter a name and share the **Invite pilots** link. Friends open that link on the same subnet in a desktop browser. The first pilot starts the match and sets bot aim. Players are assigned to the smaller team. Blue shoots at orange and orange shoots at blue.
 
-One shared lobby supports six pilots. Bots occupy unclaimed seats. Join during play to take a bot seat, including its match stats. If a pilot disconnects a bot takes over. Esc opens a personal menu while the server keeps playing. LAN goals have a shared two-second restart. After the result screen the lobby returns for another match. Replays and full pause are available in solo.
+Choose **2v2** or **3v3** on the home screen before solo play or creating a lobby. The captain can change **Team size** before kickoff. The shared lobby allows four pilots in doubles or six in triples. Doubles fields one center and one wing per side and keeps all five bludgeons. Bots occupy unclaimed seats. Join during play to take a bot seat, including its match stats. If a pilot disconnects a bot takes over. Esc opens a personal menu while the server keeps playing. LAN goals have a shared two-second restart. After the result screen the lobby returns for another match. Replays and full pause are available in solo.
 
 For a trusted local network only. The host uses HTTP and WebSockets on loopback and private IPv4 interfaces. There are no accounts or passwords. Use `LAN_IP` to select one private interface. Keep this server off the public internet.
 
@@ -114,7 +114,7 @@ Shot accuracy is the fraction of attempts predicted to score within three second
 
 [core/arena.h](core/arena.h) is the C boundary for one match. [core/arena.cpp](core/arena.cpp) contains the fixed-step match, bots, interactions, trajectory prediction and scoring. It has no browser or rendering dependency. The same source builds to standalone WebAssembly and a native library. A Unity client can call the C exports with P/Invoke. Use sequential 32-bit floats, a C calling convention and a native pointer to the match. The host owns the simulation clock.
 
-1. Call `arena_reset_seeded(mask, seed)` with a fresh seed for each match. The original `arena_reset(mask)` selects seed 1. Each set bit chooses an externally flown pilot, with slots 0–2 blue and 3–5 orange. The worker uses mask 1. Mask 0 runs six bots. After reset, call `arena_set_bot_aim(level)` for Relaxed (0), Standard (1, default) or Sharp (2). Reuse the seed, level and inputs to replay.
+1. Call `arena_reset_teams(mask, seed, pilotsPerTeam)` with 2 or 3 pilots per side and a fresh seed for each match. Doubles keeps the same snapshot layout and marks inactive slots 2 and 5 with a respawn value of -1. The `arena_reset_seeded(mask, seed)` API defaults to triples. The original `arena_reset(mask)` selects seed 1. Each set bit chooses an externally flown pilot, with slots 0–2 blue and 3–5 orange. The worker uses mask 1. Mask 0 runs six bots. After reset, call `arena_set_bot_aim(level)` for Relaxed (0), Standard (1, default) or Sharp (2). Reuse the seed, level and inputs to replay.
 2. At 250 Hz, take the last corrected position, velocity and load for each external pilot. Skip flight during restart, stun, bump and respawn timers. Otherwise run the flight adapter for 4 ms. Write the resulting position, velocity, unit optical axis and throw switch into the slot. Supply the body nose in `facing` and camera up with `arena_set_up`. Use `arena_shot` to predict a gold release. Positions use north/east/up, metres and seconds.
 3. Call `arena_step()` exactly once. Read the corrected snapshot before advancing the next interval. ABI v5 has 290 floats. The first 233 retain the v4 layout. The remaining fields track knockouts per shot, pilot stats, starting lanes, kickoff age and goal credit. See [the JS offsets](web/match.js). Use `arena_aim` for the unobstructed sight line up to the first arena surface. Reset aircraft orientation at kickoff or respawn. Render snapshots independently.
 4. In LAN play [the Node server](scripts/room.mjs) owns one arena and one Betaflight flight instance per human. The server accepts bounded controls, steps at 250 Hz and broadcasts a shared binary snapshot roughly every 12 ms. [The wire layout](web/snapshot.js) extends the unmodified world with sights, the gold projection, aircraft quaternions, camera tilt and RPM. The browser renders its assigned slot. No client prediction or internet latency compensation is implemented. The `arena_set_external` export switches a seat between a bot and a human during a match.

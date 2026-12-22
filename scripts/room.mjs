@@ -21,11 +21,11 @@ function reset(seat){
 export function room(core){
   const world=new Float32Array(core.memory.buffer,core.arena_reset(0),worldSize)
   const seats=Array(6).fill(null),order=[]
-  let phase='lobby',finishAt=0,clock=0
+  let phase='lobby',finishAt=0,clock=0,teamSize=3
   const inform=(seat,message)=>seat.ws.send(JSON.stringify(message))
   function roster(){
     const pilots=seats.map(s=>s?.name??null)
-    for(const s of order)inform(s,{type:'room',phase,pilots,me:s.slot,captain:order[0].slot})
+    for(const s of order)inform(s,{type:'room',phase,teamSize,pilots,me:s.slot,captain:order[0].slot})
   }
   function publish(){
     const packet=pack(core,world,seats)
@@ -33,11 +33,13 @@ export function room(core){
       if(s.ws.bufferedAmount<packet.byteLength*4||phase==='results')s.ws.send(packet)
     }
   }
-  function join(ws,name,flight,tilt){
+  function join(ws,name,flight,tilt,requestedSize){
+    if(!order.length)teamSize=requestedSize===2?2:3
+    if(order.length>=teamSize*2||phase==='results')return null
     const blue=seats.slice(0,3).filter(Boolean).length
     const orange=order.length-blue
-    const slot=seats.indexOf(null,blue<=orange?0:3)
-    if(slot<0||phase==='results')return null
+    const side=blue<=orange?0:3
+    const slot=seats.indexOf(null,side)
     const seat={ws,name,flight,slot,input:neutral(tilt),last:performance.now(),recoverAt:0}
     seats[slot]=seat
     order.push(seat)
@@ -59,9 +61,24 @@ export function room(core){
     roster()
   }
   function message(s,data,now){
+    if(s===order[0]&&data.type==='size'&&phase==='lobby'){
+      if([2,3].includes(data.teamSize)&&order.length<=data.teamSize*2){
+        teamSize=data.teamSize
+        // Rebalance by join order if a departed player left a hole.
+        if(order.some(q=>q.slot%3>=teamSize)){
+          seats.fill(null)
+          order.forEach((q,i)=>{
+            q.slot=(i%2)*3+Math.floor(i/2)
+            seats[q.slot]=q
+          })
+        }
+      }
+      roster()
+      return
+    }
     if(s===order[0]&&data.type==='start'&&phase==='lobby'){
       const mask=order.reduce((bits,q)=>bits|(1<<q.slot),0)
-      core.arena_reset_seeded(mask,randomInt(0x100000000))
+      core.arena_reset_teams(mask,randomInt(0x100000000),teamSize)
       core.arena_set_bot_aim([0,1,2].includes(data.botAim)?data.botAim:1)
       for(const q of order){reset(q);q.input=neutral(q.input.tilt)}
       clock=now
@@ -121,7 +138,7 @@ export function room(core){
     }
     if(world[0]!==tick||world[4])publish()
   }
-  return {step,join,leave,message,seats,world,get phase(){return phase}}
+  return {step,join,leave,message,seats,world,get phase(){return phase},get capacity(){return teamSize*2}}
 }
 
 export async function createLobby(){
@@ -160,7 +177,7 @@ export async function createLobby(){
       const name=typeof data.name==='string'?data.name.trim():''
       if(!/^[\p{L}\p{N} ._-]{1,16}$/u.test(name))return reject('Use 1–16 letters, numbers, spaces, dots, dashes or underscores.')
       if(reserved.has(name.toLowerCase()))return reject('That pilot name is taken. Try another.')
-      if(reserved.size>=6)return reject('All six seats are in use. Try again when a pilot leaves.')
+      if(reserved.size>=match.capacity)return reject('All '+match.capacity+' seats are in use. Try again when a pilot leaves.')
       if(match.phase==='results')return reject('Match just ended. Try again in a few seconds.')
       const rates=data.rates
       if(!Array.isArray(rates)||rates.length!==3||!rates.every(n=>Number.isFinite(n)&&n>=200&&n<=1200))return reject('Invalid flight rates.')
@@ -170,7 +187,7 @@ export async function createLobby(){
         const flight=await createFlight(rates)
         if(ws.readyState!==WebSocket.OPEN)return
         const tilt=Number.isFinite(data.tilt)?clamp(data.tilt,0,Math.PI/3):.33
-        seat=match.join(ws,name,flight,tilt)
+        seat=match.join(ws,name,flight,tilt,data.teamSize)
         if(!seat)reject('Lobby changed. Join again in a moment.')
       }catch(err){console.error(err);reject('Could not initialize aircraft. Try joining again.')}
     })

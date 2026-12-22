@@ -45,8 +45,8 @@ npm run lan
 Setup fetches a pinned FPVsim revision and installs Zig 0.13.0 inside the checkout. The build compiles the match engine to WebAssembly and bundles the browser assets. Keep the terminal running while playing. Use Ctrl+C to stop. On subsequent runs, use `npm run lan`. For local-only play, use `npm start` and open [the local game](http://127.0.0.1:5173).
 
 1. Open [the host game](http://127.0.0.1:5177) from the **Play here** line. When prompted, allow local network access only on the trusted private network.
-2. Choose **LAN lobby** and enter a name. Send friends the **Invite pilots** address or use **Copy link**. The address is specific to the current network. A loopback address only works on the host.
-3. The first pilot is captain. Choose **Start match** when ready. Up to six humans share a match. Bots fill free seats and replace pilots who leave. Later arrivals can join mid-match. Pilot stats follow the seat for that match.
+2. Choose **2v2** or **3v3** (default) on the home screen for solo or a new lobby. Choose **LAN lobby** and enter a name. Send friends the **Invite pilots** address or use **Copy link**. The address is specific to the current network. A loopback address only works on the host.
+3. The first pilot is captain and can change **Team size** in the lobby before kickoff. Everyone joining uses the lobby setting. Choose **Start match** when ready. Doubles has four seats, one center and one wing per team. Triples has six seats. Switching to doubles requires four or fewer connected players. Bots fill free seats and replace pilots who leave. Later arrivals can join mid-match. Pilot stats follow the seat for that match.
 4. Blue attacks orange. Orange attacks blue. Hold Tab to see both teams. Esc opens a personal menu while everyone keeps flying. After results, the lobby returns automatically.
 
 ### Controller check

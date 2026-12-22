@@ -28,6 +28,12 @@ export function multiplayer({audio,receive,waiting,quit}){
   function roster(data){
     me=data.me
     const captain=data.captain===me
+    const size=data.teamSize
+    const count=data.pilots.filter(Boolean).length
+    $('format').textContent=size+'V'+size
+    $('sizePicker').hidden=!captain
+    $('roomSize').value=String(size)
+    $('roomSize').options[0].disabled=count>4
     data.pilots.forEach((name,i)=>names[i]=name||bots[i])
     const next=data.phase
     if(next==='lobby'){
@@ -39,10 +45,11 @@ export function multiplayer({audio,receive,waiting,quit}){
       $('joinForm').hidden=true
       $('roster').hidden=false
       $('team').textContent=me<3?'Your team · Blue':'Your team · Orange'
-      $('occupied').textContent=data.pilots.filter(Boolean).length+' / 6 pilots'
+      $('occupied').textContent=count+' / '+(size*2)+' pilots'
       $('blue').replaceChildren()
       $('orange').replaceChildren()
       data.pilots.forEach((name,i)=>{
+        if(i%3>=size)return
         const row=document.createElement('li'),badge=document.createElement('small')
         row.textContent=names[i]
         badge.textContent=!name?'BOT':(i===me?'YOU ':'')+(data.captain===i?'CAPTAIN':'')
@@ -57,7 +64,9 @@ export function multiplayer({audio,receive,waiting,quit}){
     }
   }
   $('callsign').value=localStorage.getItem('rotor-pilot-name')||''
+  $('roomSize').onchange=()=>send({type:'size',teamSize:Number($('roomSize').value)})
   $('lan').onclick=async()=>{
+    $('format').textContent=$('teamSize').value+'V'+$('teamSize').value
     status('Choose a name to join. You can take a bot’s seat during a match.')
     lobby.showModal()
     $('callsign').select()
@@ -100,7 +109,7 @@ export function multiplayer({audio,receive,waiting,quit}){
     const ws=socket=new WebSocket(url)
     ws.binaryType='arraybuffer'
     const timeout=setTimeout(()=>{if(socket===ws&&me<0)close('No response. Check your LAN connection and retry.')},12000)
-    ws.onopen=()=>{if(socket===ws)send({type:'join',name,rates:pilot.rates,tilt:input.tilt})}
+    ws.onopen=()=>{if(socket===ws)send({type:'join',name,rates:pilot.rates,tilt:input.tilt,teamSize:Number($('teamSize').value)})}
     ws.onmessage=({data})=>{
       if(socket!==ws)return
       if(typeof data==='string'){

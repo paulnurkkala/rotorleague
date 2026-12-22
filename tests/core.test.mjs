@@ -27,6 +27,28 @@ function clearLane(s){
   for(let i=1;i<6;i++)s.set([-44,i*3,18],20+14*i)
   for(let i=0;i<weaponCount;i++)s.set([-37,i*3,30,0,0,0],weaponOffset(i))
 }
+test('doubles keeps one center and one wing per side through goals and disables the extra seats',()=>{
+  const {c,s,run}=setup(0,true)
+  for(let seed=1;seed<=10;seed++){
+    c.arena_reset_teams(0,seed,2)
+    for(const team of [0,3]){
+      assert.equal(Math.abs(s[lane+team])+Math.abs(s[lane+team+1]),1)
+      assert.equal(s[respawn+team+2],-1)
+    }
+    s.set([50.75,0,16,30,0,0],8)
+    run(501)
+    assert.equal(s[1],1)
+    run(1200)
+    for(const i of [2,5]){
+      assert.equal(s[respawn+i],-1)
+      assert.notEqual(s[3],i)
+      for(let k=0;k<5;k++)assert.notEqual(s[weaponOffset(k)+6],i)
+      assert.equal(pilotStats(s,i).points,0)
+    }
+  }
+  c.arena_reset(0)
+  assert.deepEqual([...s.slice(respawn,respawn+6)],[0,0,0,0,0,0])
+})
 test('seeded openings rotate roles, leave gold to the centers and feed all four wings',()=>{
   const {s,c,run}=setup(0,true)
   const roles=new Set(),depths=new Set(),offsets=new Set()

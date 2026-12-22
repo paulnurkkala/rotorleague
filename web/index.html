@@ -30,7 +30,7 @@
 <section id="hero">
 <div class="kicker"><span></span> FPV DRONE SPORT </div>
 <h1>ROTOR<br><em>LEAGUE</em></h1>
-<div class="match"><b>3v3 Arena</b><span>•</span> 5 min <span>•</span>
+<div class="match"><select id="teamSize" aria-label="Team size"><option value="2">2v2</option><option value="3" selected>3v3</option></select><span>•</span> 5 min <span>•</span>
 <label>Bot aim <select id="botAim" title="Aim and reaction time for both teams">
   <option value="0">Relaxed</option><option value="1" selected>Standard</option><option value="2">Sharp</option>
 </select></label></div>
@@ -44,13 +44,14 @@
 </main>
 <dialog id="lobby" aria-labelledby="lobbyTitle">
   <button id="leaveRoom" class="close icon" aria-label="Leave lobby">×</button>
-  <div class="kicker"><span></span> SUMMIT ARENA &nbsp; / &nbsp; 3V3</div>
+  <div class="kicker"><span></span> SUMMIT ARENA &nbsp; / &nbsp; <b id="format">3V3</b></div>
   <h2 id="lobbyTitle">LAN <em>lobby</em></h2>
   <form id="joinForm">
     <label for="callsign">Pilot name</label>
     <div class="join-row"><input id="callsign" maxlength="16" placeholder="Enter your name" required autocomplete="off"><button class="primary" id="join">Join lobby</button></div>
   </form>
   <section id="roster" hidden>
+    <label id="sizePicker">Team size <select id="roomSize" aria-label="Lobby team size"><option value="2">2v2</option><option value="3">3v3</option></select></label>
     <div class="step"><span id="team"></span><span id="occupied"></span></div>
     <div class="teams"><section><h3>Blue</h3><ol id="blue"></ol></section><section><h3>Orange</h3><ol id="orange"></ol></section></div>
     <button class="primary" id="kickoff">Start match</button>

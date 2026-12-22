@@ -10,6 +10,7 @@ constexpr int stunTicks=250;
 constexpr int duration=300*250;
 Match game;
 unsigned external;
+int teamSize=3;
 int immune, thrower, lock, lastCarrier;
 int receiver, passTicks;
 int cooldown[6], passTeam;
@@ -112,17 +113,21 @@ void kickoff(){
   planAttack(0);planAttack(1);
   float lane=pick(-2.5f,2.5f);
   for(int team=0;team<6;team+=3){
-    int center=int(pick(0,3));
+    int center=int(pick(0,teamSize));
     int wing=pick(0,1)<.5f?-1:1;
     for(int j=0;j<3;j++){
       int i=team+j;
-      int role=j==center?0:(j==(center+1)%3?wing:-wing);
+      const int firstWing=teamSize==2?1-center:(center+1)%3;
+      int role=j==center?0:(j==firstWing?wing:-wing);
       game.lane[i]=role;
       float side=sign(i);
       starts[i]={-side*((role?28.f:23.f)+pick(-1.6f,1.6f)),
         lane+side*role*15+pick(-1,1)*(role?1.9f:.55f),game.goalZ};
       openingPickup[i]=role?team/3*2+(role>0):-1;
       spawn(i);
+      // Keep the vacant wing's bludgeon in play. Its seat cannot fly,
+      // collide, be targeted or return during this match.
+      if(j>=teamSize)game.respawn[i]=-1;
     }
   }
   for(int i=0;i<6;i++)openingCharge[i]=int(pick(580,1020));
@@ -839,6 +844,10 @@ RL void arena_set_bot_aim(int level){
   aimDelay=level==0 ? .125f : level==2 ? .045f : .075f;
 }
 RL Match* arena_reset_seeded(unsigned mask,unsigned seed){
+  return arena_reset_teams(mask,seed,3);
+}
+RL Match* arena_reset_teams(unsigned mask,unsigned seed,int pilotsPerTeam){
+  teamSize=pilotsPerTeam==2?2:3;
   arena_set_bot_aim(1);
   rng=seed;
   lastClear[0]=lastClear[1]=-3000;
@@ -884,6 +893,7 @@ RL void arena_step(){
     }
     for(int i=team;i<team+3;i++){
       Pilot& p=game.pilots[i];
+      if(game.respawn[i]<0)continue;
       if(game.respawn[i]){
         if(--game.respawn[i]==0)spawn(i);
         continue;

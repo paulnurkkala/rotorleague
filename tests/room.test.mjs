@@ -1,0 +1,83 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {room,controls} from '../scripts/room.mjs'
+import {createFlight} from '../public/flight.js'
+import {pack,unpack} from '../web/snapshot.js'
+import {latestKnockout,killer,respawn} from '../web/match.js'
+
+const wasm=new WebAssembly.Module(readFileSync('public/arena.wasm'))
+const input={roll:0,pitch:0,yaw:0,throttle:0,tilt:.3}
+const peer=()=>({bufferedAmount:0,send(msg){if(typeof msg==='string')this.status=JSON.parse(msg);else this.packet=msg}})
+test('server accepts bounded pilot controls only',()=>{
+  assert.equal(controls({roll:1}),null)
+  assert.equal(controls({...input,tilt:Infinity}),null)
+  assert.deepEqual(controls({...input,radio:true,roll:45,pitch:-3,throttle:-.6,hold:'true',slot:3}),
+    {...input,roll:1,pitch:-1,radio:true,hold:false,assisted:false})
+})
+test('shared room handles teams, synchronized flight, a goal, results, departure and a new captain',async()=>{
+  const core=new WebAssembly.Instance(wasm).exports
+  const match=room(core),s=match.world
+  const a=match.join(peer(),'A',await createFlight(),.3)
+  const b=match.join(peer(),'B',await createFlight(),.3)
+  assert.equal(a.slot,0)
+  assert.equal(b.slot,3)
+  let t=performance.now()
+  match.message(b,{type:'start'},t)
+  assert.equal(match.phase,'lobby')
+  match.message(a,{type:'start'},t)
+  assert.equal(match.phase,'live')
+  const x=s[62]
+  for(let i=0;i<15;i++){
+    match.message(b,{type:'input',input:{...input,pitch:1,slot:0}},t)
+    match.step(t+=80)
+  }
+  assert.ok(s[62]<x-2)
+  assert.ok(s[26]>.8&&s[68]<-.3,'pilots face opposite goals')
+  assert.equal(a.ws.packet,b.ws.packet)
+  assert.equal(s[0],300)
+  const blue=unpack(a.ws.packet.buffer,0),orange=unpack(b.ws.packet.buffer,3)
+  assert.equal(blue.world[0],orange.world[0])
+  assert.notDeepEqual(blue.quat,orange.quat)
+  s[3]=3
+  s[72]=.6
+  const data=pack(core,s,match.seats)
+  assert.ok(unpack(data.buffer,3).preview.length>0)
+  assert.equal(unpack(data.buffer,0).aims[0].i,3)
+  s[3]=-1
+  s.set([50.75,0,16,30,0,0],8)
+  match.step(t+=20)
+  assert.equal(s[1],1)
+  assert.ok(s[4]>0)
+  const tick=s[0]
+  for(let i=0;i<24;i++)match.step(t+=80)
+  assert.equal(s[0],tick)
+  match.step(t+=80)
+  assert.equal(s[4],0)
+  assert.equal(s[0],tick+4)
+  match.leave(a)
+  assert.equal(b.ws.status.captain,3)
+  assert.equal(b.ws.status.pilots[0],null)
+  const c=match.join(peer(),'C',a.flight,.25)
+  assert.equal(c.slot,0)
+  assert.equal(c.ws.status.phase,'live')
+  s[0]=74998
+  match.step(t+=12)
+  assert.equal(b.ws.packet[5],0)
+  assert.equal(match.phase,'results')
+  match.step(t+=9000)
+  assert.equal(match.phase,'lobby')
+  match.message(b,{type:'start'},t)
+  assert.equal(s[0],0)
+  assert.equal(s[1],0)
+  match.leave(c)
+  match.leave(b)
+  assert.equal(match.phase,'lobby')
+})
+test('orange pilots receive personal knockout feedback on blue opponents',()=>{
+  const s=new Float32Array(290)
+  s[killer+1]=5
+  s[respawn+1]=740
+  assert.equal(latestKnockout(s,5),1)
+  assert.equal(latestKnockout(s,4),-1)
+})

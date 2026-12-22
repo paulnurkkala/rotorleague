@@ -24,7 +24,7 @@ self.addEventListener('message',({data})=>{
 })
 `
 const {outputFiles}=await build({stdin:{contents:source,resolveDir:'web'},bundle:true,write:false,format:'esm',target:'es2022'})
-const browser=await chromium.launch({channel:process.env.BROWSER||'msedge',headless:true,args:['--enable-unsafe-swiftshader']})
+const browser=await chromium.launch({channel:process.env.BROWSER||(process.platform==='win32'?'msedge':'chrome'),headless:true,args:['--enable-unsafe-swiftshader']})
 try{
   const page=await browser.newPage({viewport:{width:1200,height:750}})
   const errors=[]

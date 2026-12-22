@@ -54,3 +54,33 @@ test('Xbox standard mapping and stick drift compensation',()=>{
   assert.ok(values[3]<-.75)
   assert.deepEqual(values.slice(4),[1,-1,-1])
 })
+for(const spring of [false,true])test('Mode 2 wizard maps left, up, left, up and shoot on '+(spring?'gamepad':'radio'),()=>{
+  const c=new Calibration(spring,true)
+  const axes=[.02,spring?0:.94,.03,0,1]
+  const pad={axes,buttons:[{value:0}]}
+  let now=0
+  function sample(){
+    for(let i=0;i<13;i++)c.update({a0:axes[0],a1:axes[1],a2:axes[2],a3:axes[3],a4:axes[4],b0:2*pad.buttons[0].value-1},now+=20)
+  }
+  c.begin({a0:axes[0],a1:axes[1],a2:axes[2],a3:axes[3],a4:1,b0:-1})
+  for(const [slot,axis,target] of [[3,2,.94],[2,1,-.91],[0,0,-.9],[1,3,.98]]){
+    assert.equal(c.slot,slot)
+    const rest=axes[axis]
+    axes[axis]=target;sample()
+    assert.equal(c.phase,'return')
+    axes[axis]=rest;sample()
+    axes[axis]=target
+    assert.equal(mapped(pad,c.bindings,spring)[slot],slot===3||slot===0?-1:1)
+    axes[axis]=rest
+  }
+  assert.equal(c.slot,4)
+  c.skip()
+  assert.equal(c.done,false)
+  if(spring)pad.buttons[0].value=1
+  else axes[4]=-1
+  sample()
+  pad.buttons[0].value=0;axes[4]=1;sample()
+  assert.equal(c.done,true)
+  assert.equal(c.bindings[4].key,spring?'b0':'a4')
+  assert.deepEqual(mapped(pad,c.bindings,spring),[0,0,spring?0:-1,0,-1,-1,-1])
+})

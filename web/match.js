@@ -12,10 +12,10 @@ export function pilotStats(s,i){
 }
 export const weaponCount=5, respawnTicks=750
 export const weaponOffset=k=>146+k*14
-export function latestKnockout(s){
+export function latestKnockout(s,me=0){
   let latest=-1
-  for(let i=3;i<6;i++){
-    if(s[killer+i]!==0||s[respawn+i]<=respawnTicks-350)continue
+  for(let i=me<3?3:0,end=i+3;i<end;i++){
+    if(s[killer+i]!==me||s[respawn+i]<=respawnTicks-350)continue
     if(latest<0||s[respawn+i]>s[respawn+latest]||
       (s[respawn+i]===s[respawn+latest]&&s[knockoutCount+i]>s[knockoutCount+latest]))latest=i
   }

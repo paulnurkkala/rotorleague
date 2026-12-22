@@ -44,6 +44,7 @@ RL void arena_set_up(int slot,float north,float east,float up);
 RL Match* arena_reset(unsigned externalMask);
 RL Match* arena_reset_seeded(unsigned externalMask,unsigned seed);
 RL void arena_set_bot_aim(int level); // after reset: 0 relaxed, 1 standard, 2 sharp
+RL void arena_set_external(int slot,int enabled); // transfer a live seat between bot and pilot
 RL void arena_step();
 RL void arena_recover(int slot);
 RL void arena_forecast(int slot,float seconds,Vec* out);

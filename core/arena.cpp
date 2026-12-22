@@ -829,6 +829,11 @@ void ai(int i,int chaser,int mark){
 }
 }
 RL Match* arena_reset(unsigned mask){return arena_reset_seeded(mask,1);}
+RL void arena_set_external(int slot,int enabled){
+  if(slot<0||slot>=6)return;
+  if(enabled)external|=1u<<slot;
+  else external&=~(1u<<slot);
+}
 RL void arena_set_bot_aim(int level){
   aimSpread=level==0 ? 1.35f : level==2 ? .52f : 1.f;
   aimDelay=level==0 ? .125f : level==2 ? .045f : .075f;

@@ -165,3 +165,43 @@ header{top:3vh}.row,footer .row{font-size:10px;gap:8px;letter-spacing:1px}
 footer{bottom:3vh}.spec i{width:2px;height:2px}main{background:linear-gradient(#040a1b1c 25%,#07091ac9 68%,#050715e6)}
 }
 @media(max-height:540px){footer{display:none}#hero{top:57%}header{top:2vh}.mark{width:55px}h1{font-size:17vh}.actions{margin-top:3vh}}
+.quality{display:flex;align-items:center;gap:8px;font:500 12px Mono;text-transform:uppercase}
+.quality select{background:#101827bd;cursor:pointer;font-size:12px}
+#fullRange{display:inline-flex;margin-right:20px}
+.reviewing #fullRange{display:none}
+#learned{font:500 12px/1.7 Mono;color:var(--acid)}
+#learned:not(:empty){padding:5px 0;border-top:1px solid var(--line)}
+#lobby{width:min(550px,94vw);background:linear-gradient(145deg,#172437,#0b111e 65%)}
+#lobby .kicker{font-size:12px}
+#lobby h2{margin:18px 0 24px;font-size:54px}
+#joinForm label,.invite>span{color:#a9b8cf;text-transform:uppercase;letter-spacing:1.5px;font:500 12px Mono}
+.join-row{display:flex;align-items:center;gap:10px;margin-top:8px}
+#callsign,#address{flex:1;min-width:0;font:500 16px Mono}
+#callsign{height:51px;background:#070e19;border:1px solid #50617d;padding:0 12px}
+#callsign:focus{outline:1px solid var(--acid)}
+#join{width:auto;padding-inline:20px;margin:0;font-size:18px}
+#lanStatus{min-height:22px}
+.invite{border-top:1px solid var(--line);padding-top:15px}
+#networks{display:block;margin-top:8px;max-width:100%}
+#address{font-size:14px;overflow-wrap:anywhere;user-select:all}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.teams section{background:#167bb723;color:#63daff;border-top:3px solid}
+.teams section+section{background:#ff6f3521;color:#ff9468}
+.teams h3{font:italic 900 26px Race;margin:12px 14px 5px;text-transform:uppercase}
+.teams ol{list-style:none;margin:0;padding:0 14px}
+.teams li{display:flex;justify-content:space-between;align-items:center;gap:4px;border-top:1px solid #ffffff21;min-height:43px;color:white;font:700 17px Cond;overflow-wrap:anywhere}
+.teams small{font:500 10px Mono;text-align:right}
+.teams .self{color:var(--acid)}
+.teams .bot{color:#99a9c0}
+.standings .orange.me{background:#b44a2a69;box-shadow:inset 3px 0 #ff9468}
+@media(max-width:750px){
+  header .row{gap:10px;font-size:11px}.quality{font-size:0;gap:0}
+  .actions{flex-wrap:wrap}.actions button{font-size:16px;padding:0 12px;gap:8px}
+  .actions svg{width:16px}
+}
+@media(max-width:490px){
+  #lobby{padding:20px}.teams li{flex-wrap:wrap;padding:5px 0}.teams ol{padding:0 8px}
+  .mark{width:42px}.actions button svg,header .sep{display:none}
+  .actions button{font-size:14px;padding:0 10px}.match{font-size:12px}
+  .teams{gap:6px}.teams h3{margin-left:8px;font-size:22px}
+}

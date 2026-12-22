@@ -91,8 +91,7 @@ function mountains(scene){
   }
   bake(city)
 }
-function stand(parent,w){
-  const dark=flat(0x131828),metal=flat(0x33384b),trim=flat(0x73788a),light=flat(0xfff7ea)
+function standMaterials(){
   const seats=new T.MeshBasicMaterial({map:texture(1024,128,c=>{
     c.fillStyle='#111521';c.fillRect(0,0,1024,128)
     for(let i=0;i<7500;i++){
@@ -100,8 +99,6 @@ function stand(parent,w){
       c.fillRect(Math.random()*1024,Math.random()*128,2+Math.random()*3,2)
     }
   })})
-  const count=Math.max(1,Math.round(w/12))
-  const span=w/count
   const ad=new T.MeshBasicMaterial({map:texture(1024,96,c=>{
     c.fillStyle='#171d30';c.fillRect(0,0,1024,96)
     c.fillStyle='#e0e5f2';c.font='italic 900 74px Arial';c.fillText('ROTOR LEAGUE',132,76)
@@ -110,6 +107,12 @@ function stand(parent,w){
       c.beginPath();c.moveTo(795+50*i,12);c.lineTo(832+50*i,12);c.lineTo(804+50*i,82);c.lineTo(767+50*i,82);c.fill()
     }
   })})
+  return {seats,ad}
+}
+function stand(parent,w,{seats,ad}){
+  const dark=flat(0x131828),metal=flat(0x33384b),trim=flat(0x73788a),light=flat(0xfff7ea)
+  const count=Math.max(1,Math.round(w/12))
+  const span=w/count
   box(parent,dark,0,1,-2,w,2,4)
   for(let k=0;k<count;k++){
     const x=(k+.5)*span-w/2
@@ -155,7 +158,7 @@ export function arena(scene,dims){
   for(let i=0;i<position.count;i++)uv.setXY(i,position.getX(i)/w+.5,position.getY(i)/l+.5)
   const floor=mesh(scene,ground,new T.MeshBasicMaterial({map:fieldMap(outline,w,l)}))
   floor.rotation.x=-Math.PI/2
-  const stadium=group(scene)
+  const stadium=group(scene),stands=standMaterials()
   const grid=[]
   const levels=Math.round(h/5)
   for(let i=0;i<outline.length;i++){
@@ -163,7 +166,7 @@ export function arena(scene,dims){
     const dx=xx-x,dz=zz-z,length=Math.hypot(dx,dz)
     const wall=group(stadium,(x+xx)/2,0,(z+zz)/2)
     wall.rotation.y=Math.atan2(-dz,dx)
-    stand(wall,length)
+    stand(wall,length,stands)
     const panels=Math.round(length/5)
     for(let j=0;j<panels;j++){
       const u=x+dx*j/panels,v=z+dz*j/panels

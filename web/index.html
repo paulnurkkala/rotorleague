@@ -23,6 +23,7 @@
 <header>
 <svg class="mark" viewBox="0 0 87 42" aria-label="Rotor League"><path d="M0 3h48l-5 9H16L0 3Zm14 14h26l-4 8h-9zM51 3h12L44 39H32zm15 0h21l-12 9H61zm-8 14h11L61 31h11l-9 8H46z"/></svg>
 <div class="row"><button id="source" title="Set up controller">KEYBOARD</button><i class="sep"></i>
+<label class="quality">Graphics <select id="quality" aria-label="Graphics quality"><option value="auto">Auto</option><option value="high">High</option><option value="fast">Fast</option></select></label>
 <button id="sound" class="icon" aria-label="Toggle audio" title="Audio on"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8 M19 5q7 7 0 14"/></svg></button>
 <button id="fullscreen" class="icon" title="Fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
 </div></header>
@@ -33,13 +34,33 @@
 <label>Bot aim <select id="botAim" title="Aim and reaction time for both teams">
   <option value="0">Relaxed</option><option value="1" selected>Standard</option><option value="2">Sharp</option>
 </select></label></div>
-<div class="actions"><button class="primary" id="start" disabled>Start match <svg viewBox="0 0 24 24"><path d="m5 4 8 8-8 8m8-16 8 8-8 8"/></svg></button>
+<div class="actions"><button class="primary" id="lan" disabled>LAN lobby <svg viewBox="0 0 24 24"><path d="m5 4 8 8-8 8m8-16 8 8-8 8"/></svg></button>
+<button class="secondary" id="start" disabled>Solo match</button>
 <button class="secondary" id="controls"><svg viewBox="0 0 24 24"><path d="M3 8h4m5 0h9M3 16h10m5 0h3"/><circle cx="9.5" cy="8" r="2.5"/><circle cx="15.5" cy="16" r="2.5"/></svg>Controls</button></div>
 <p id="notice">Initializing flight controller…</p>
 </section>
 <footer><div class="row"><svg viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0q0 5-7 12-7-7-7-12Z"/><circle cx="12" cy="10" r="2.3"/></svg> SUMMIT ARENA</div>
 <div class="row spec"><i></i>7″ PRO SPEC <i></i>6S <i></i>13K RPM</div></footer>
 </main>
+<dialog id="lobby" aria-labelledby="lobbyTitle">
+  <button id="leaveRoom" class="close icon" aria-label="Leave lobby">×</button>
+  <div class="kicker"><span></span> SUMMIT ARENA &nbsp; / &nbsp; 3V3</div>
+  <h2 id="lobbyTitle">LAN <em>lobby</em></h2>
+  <form id="joinForm">
+    <label for="callsign">Pilot name</label>
+    <div class="join-row"><input id="callsign" maxlength="16" placeholder="Enter your name" required autocomplete="off"><button class="primary" id="join">Join lobby</button></div>
+  </form>
+  <section id="roster" hidden>
+    <div class="step"><span id="team"></span><span id="occupied"></span></div>
+    <div class="teams"><section><h3>Blue</h3><ol id="blue"></ol></section><section><h3>Orange</h3><ol id="orange"></ol></section></div>
+    <button class="primary" id="kickoff">Start match</button>
+  </section>
+  <p id="lanStatus" role="status"></p>
+  <div class="invite"><span id="inviteLabel">Invite pilots on this network</span>
+    <select id="networks" aria-label="Choose network address" hidden></select>
+    <div class="join-row"><output id="address"></output><button class="link" id="copyLink">Copy link</button></div>
+  </div>
+</dialog>
 <dialog id="options">
 <form method="dialog"><button class="close icon" aria-label="Close">×</button></form>
 <h2>Pilot controls</h2>
@@ -60,7 +81,8 @@
 <div class="picker"><label>Input type<select id="kind"><option value="pad">Gamepad · centered</option><option value="radio">Radio · low throttle</option></select></label>
 <label>Flight mode<select id="assist"><option value="acro">Acro</option><option value="level">Assisted</option></select></label></div>
 <p id="advice"></p>
-<div class="choices"><button id="calibrate" class="primary">Calibrate</button><button id="xbox" class="secondary">Xbox 360 preset</button></div>
+<div class="choices"><button id="calibrate" class="primary">Mode 2 wizard</button><button id="xbox" class="secondary">Xbox 360 preset</button></div>
+<button class="link" id="fullRange">Full-range calibration</button>
 <button class="link" id="manual">Manual mapping</button>
 </section>
 <section id="guide" hidden>
@@ -70,10 +92,11 @@
 <p id="instruction" aria-live="polite"></p>
 <div id="diagram" aria-hidden="true"><div class="stick"><i></i></div><b id="symbol"></b><div class="stick"><i></i></div></div>
 <div id="detected"></div>
+<div id="learned" aria-live="polite"></div>
 <div class="nav"><button id="cancelCal">Cancel</button><button id="back">Back</button><button id="retry">Retry</button><button id="skip">Skip</button><button id="neutral">Capture neutral</button></div>
 </section>
 <section id="review" hidden>
-<div class="step"><output id="status"></output><button class="link" id="again">Recalibrate</button></div>
+<div class="step"><output id="status"></output><button class="link" id="againQuick">Mode 2 wizard</button><button class="link" id="again">Full range</button></div>
 <p id="check"></p>
 <div id="mapping"></div>
 <p class="fine" id="mappingTip"></p>

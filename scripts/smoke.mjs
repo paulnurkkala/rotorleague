@@ -1,6 +1,6 @@
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
-const browser=await chromium.launch({channel:process.env.BROWSER||'msedge',headless:true,args:['--enable-unsafe-swiftshader']})
+const browser=await chromium.launch({channel:process.env.BROWSER||(process.platform==='win32'?'msedge':'chrome'),headless:true,args:['--enable-unsafe-swiftshader']})
 try{
   const p=await browser.newPage({viewport:{width:1440,height:900}})
   await p.addInitScript(()=>{
@@ -74,9 +74,26 @@ try{
       await button(b,0)
     }
     await p.waitForSelector('#review:visible')
+    await p.click('#againQuick')
+    await p.click('#neutral')
+    for(const [slot,axis,dir,title] of [[3,0,-1,'left stick left'],[2,1,-1,'left stick up'],[0,2,-1,'right stick left'],[1,3,-1,'right stick up']]){
+      await phase(slot,'positive')
+      assert.ok((await p.textContent('#title')).includes(title))
+      if(slot===0)await p.screenshot({path:'build/mode-two.jpg'})
+      await move(axis,dir)
+      await phase(slot,'return')
+      await move(axis,0)
+    }
+    await phase(4,'positive')
+    await button(7,1)
+    await phase(4,'return')
+    await button(7,0)
+    await p.waitForSelector('#review:visible')
+    assert.deepEqual(await p.locator('.channel select').evaluateAll(items=>items.map(i=>i.value)),['a2','a3','a1','a0','b7','',''])
     await move(3,-1)
     await p.waitForFunction(()=>document.querySelectorAll('.channel output')[1].textContent==='2000')
     await move(3,0)
+    await p.selectOption('[aria-label="Pause input"]','b9')
     await p.click('#save')
     await p.waitForSelector('#start:enabled')
     assert.equal(await p.textContent('#source'),'GAMEPAD')

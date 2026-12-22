@@ -37,7 +37,7 @@ export function matchSound(ctx){
     const notes=won?[392,494,587,784]:[330,294,247,196]
     notes.forEach((hz,i)=>note(hz,hz,.68,.075,i*.14,'triangle'))
   }
-  function update(s,prev){
+  function update(s,prev,me=0){
     if(s[4]||prev[4])return
     const sec=Math.ceil(s[7])
     if(sec!==Math.ceil(prev[7])&&sec<=10){
@@ -49,7 +49,7 @@ export function matchSound(ctx){
     if(s[3]<0&&prev[3]<0){
       const impulse=Math.hypot(s[11]-prev[11],s[12]-prev[12],s[13]-prev[13])
       if(impulse>5){
-        const dist=Math.hypot(s[8]-s[20],s[9]-s[21],s[10]-s[22])
+        const dist=Math.hypot(s[8]-s[20+me*14],s[9]-s[21+me*14],s[10]-s[22+me*14])
         const level=Math.min(1,impulse/38)*Math.min(1,22/(dist+8))
         const rim=Math.abs(Math.abs(s[8])-s[17])<1.5
         note(190,62,.21,.1*level)

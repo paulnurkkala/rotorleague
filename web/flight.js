@@ -78,8 +78,9 @@ export async function createFlight(rates=defaults){
   const facing=[1,0,0]
   const upRay=[0,0,-1]
   let trim=0
-  function reset(){
+  function reset(orange=false){
     quad.reset(20)
+    if(orange){body.quat[0]=0;body.quat[3]=1}
     body.motorOmega.fill(Math.sqrt(params.mass*params.gravity/(4*params.cT)))
     trim=0
   }

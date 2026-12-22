@@ -1,6 +1,18 @@
 # Rotor League
 
-A local 3v3 FPV sport prototype. Fly blue with two bot teammates against three orange bots. The higher score after five minutes wins. Ties go to sudden death.
+A 3v3 FPV drone sport for solo or LAN play. The higher score after five minutes wins. Ties go to sudden death.
+
+**New machine?** Follow [INSTALL.md](INSTALL.md) for the Windows, macOS and Linux setup and playtest checklist.
+
+## Play on the same network
+
+After setup, run `npm run lan` on one host. Open [the host game](http://127.0.0.1:5177), choose **LAN lobby**, enter a name and share the **Invite pilots** link. Friends open that link on the same subnet in a desktop browser. The first pilot starts the match and sets bot aim. Players are assigned to the smaller team. Blue shoots at orange and orange shoots at blue.
+
+One shared lobby supports six pilots. Bots occupy unclaimed seats. Join during play to take a bot seat, including its match stats. If a pilot disconnects a bot takes over. Esc opens a personal menu while the server keeps playing. LAN goals have a shared two-second restart. After the result screen the lobby returns for another match. Replays and full pause are available in solo.
+
+For a trusted local network only. The host uses HTTP and WebSockets on loopback and private IPv4 interfaces. There are no accounts or passwords. Use `LAN_IP` to select one private interface. Keep this server off the public internet.
+
+**Graphics** remembers the chosen preset. Auto adjusts rendering resolution during play. High prioritizes detail, and Fast reduces the 3D pixel count and HUD shadows. All three use the same flight and collision calculations.
 
 ## Run locally
 
@@ -62,9 +74,10 @@ The scoreboard counts down the last ten seconds with audio cues. A tied match en
 
 1. Open **Controls → Controller / Radio**. Press A on a connected Xbox controller, or move a stick on a radio in USB joystick mode. Pick the device from the list.
 2. Choose **Gamepad** for spring-centered sticks or **Radio** for a throttle that stays where you put it. Gamepads default to assisted flight, with self-leveling and a centered climb command. Select Acro for direct Betaflight rate control. Radios always use Acro.
-3. Choose **Calibrate**. Center the sticks, lower a radio throttle fully and release the switches. Capture neutral. Move only the prompted stick to its endpoint and hold briefly, then follow the next direction. The guide learns polarity and range. You can retry each step.
-4. Activate and release each desired button, trigger or switch. Throw uses AUX2, recover AUX3 and pause AUX4. Skip any optional switch to use its keyboard shortcut. The simulator reserves AUX1 for automatic arming.
-5. Verify the meters before saving. CH1–4 follow roll, pitch, throttle and yaw. Right roll, forward pitch, higher throttle and right yaw should increase the readings. Centered sticks read 1500 and endpoints read 1000 and 2000. Use Flip to reverse a channel. Choose **Save & use controller**. Profiles persist per device layout in this browser.
+3. Choose **Mode 2 wizard** for the five-input setup. After neutral, move left stick left, left stick up, right stick left and right stick up. Activate your shooting switch. Return each control to rest after detection. The wizard learns polarity and mirrors travel about neutral on centered axes. Recover and pause remain on the keyboard unless assigned during review.
+4. For independent endpoints and additional switches, choose **Full range** or **Full-range calibration**. Center the sticks, lower a radio throttle fully and release the switches. Capture neutral. Move only the prompted stick to its endpoint and hold briefly, then follow the next direction. The guide learns polarity and range. You can retry each step.
+5. In full-range calibration, activate and release each desired button, trigger or switch. Throw uses AUX2, recover AUX3 and pause AUX4. Skip any optional switch to use its keyboard shortcut. The simulator reserves AUX1 for automatic arming.
+6. Verify the meters before saving. CH1–4 follow roll, pitch, throttle and yaw. Right roll, forward pitch, higher throttle and right yaw should increase the readings. Centered sticks read 1500 and endpoints read 1000 and 2000. Use Flip to reverse a channel. Choose **Save & use controller**. Profiles persist per device layout in this browser.
 
 The **Xbox 360 preset** skips calibration for standard mappings. Left stick controls throttle and yaw, right stick controls pitch and roll. Hold RT to charge and release to throw. Y recovers and Start pauses or resumes. Use guided calibration if your controller reports different inputs. Disconnecting during a match pauses the game.
 
@@ -104,15 +117,16 @@ Shot accuracy is the fraction of attempts predicted to score within three second
 1. Call `arena_reset_seeded(mask, seed)` with a fresh seed for each match. The original `arena_reset(mask)` selects seed 1. Each set bit chooses an externally flown pilot, with slots 0–2 blue and 3–5 orange. The worker uses mask 1. Mask 0 runs six bots. After reset, call `arena_set_bot_aim(level)` for Relaxed (0), Standard (1, default) or Sharp (2). Reuse the seed, level and inputs to replay.
 2. At 250 Hz, take the last corrected position, velocity and load for each external pilot. Skip flight during restart, stun, bump and respawn timers. Otherwise run the flight adapter for 4 ms. Write the resulting position, velocity, unit optical axis and throw switch into the slot. Supply the body nose in `facing` and camera up with `arena_set_up`. Use `arena_shot` to predict a gold release. Positions use north/east/up, metres and seconds.
 3. Call `arena_step()` exactly once. Read the corrected snapshot before advancing the next interval. ABI v5 has 290 floats. The first 233 retain the v4 layout. The remaining fields track knockouts per shot, pilot stats, starting lanes, kickoff age and goal credit. See [the JS offsets](web/match.js). Use `arena_aim` for the unobstructed sight line up to the first arena surface. Reset aircraft orientation at kickoff or respawn. Render snapshots independently.
-4. For network play, place the single match authority on a server. Pilot slots are ready for other flight adapters. Transport, validation, prediction and reconciliation are future work.
+4. In LAN play [the Node server](scripts/room.mjs) owns one arena and one Betaflight flight instance per human. The server accepts bounded controls, steps at 250 Hz and broadcasts a shared binary snapshot roughly every 12 ms. [The wire layout](web/snapshot.js) extends the unmodified world with sights, the gold projection, aircraft quaternions, camera tilt and RPM. The browser renders its assigned slot. No client prediction or internet latency compensation is implemented. The `arena_set_external` export switches a seat between a bot and a human during a match.
 
 The browser host runs [FPVsim's Pro Spec profile](https://github.com/protocol113/FPVsim/blob/913b5eebfc1a7bdfc7b37396b7067ea1f25b98e2/sim/src/physics/aircraft-components.ts) and Betaflight SITL in a worker at 8 kHz, 32 steps per match tick. A virtual 500 Hz receiver feeds the firmware. The 13k target applies to average RPM. A collective motor voltage limit backs up the firmware and leaves individual motors headroom for corrections. The simulator tune in web/flight.js is specific to this model. The 1.2 kg 7-inch 6S build follows [MultiGP's class specifications](https://www.multigp.com/class-specifications/) and the [IO26 Pro Spec 13K format](https://www.multigp.com/io26/race-formats/). The aircraft is an engineering baseline. The shipped SITL firmware has not been verified as the event KAACK build.
 
-The five bots use a reduced acceleration and velocity model with shared possession and collision rules. The full human flight adapter still depends on TypeScript and the upstream WASM firmware. A native port needs an equivalent flight adapter or embedded runtime. Only the match core has been built natively. Compare stick traces, hover, rate response, load transitions and RPM before switching flight engines.
+Bots use a reduced acceleration and velocity model with shared possession and collision rules. The full human flight adapter still depends on TypeScript and the upstream WASM firmware. A native port needs an equivalent flight adapter or embedded runtime. Only the match core has been built natively. Compare stick traces, hover, rate response, load transitions and RPM before switching flight engines.
 
 ## Verification
 
 - `npm test` builds and runs the match and real SITL tests.
+- With an empty LAN server running, `node scripts/lan-smoke.mjs` checks opposite teams, shared flight, standings, the live menu, disconnection, a late join and a return to solo.
 - After building, `node scripts/bot-bench.mjs` runs 32 seeded six-bot matches per aim level. Supply a positive match count for a shorter or longer comparison. The report separates charged gold throws from redirects and counts a multi-knockout bludgeon as one successful throw.
 - `node scripts/build.mjs --native` also builds the shared library under build/ and runs a native match check. The first native compilation may take several minutes.
 - With the server running, `node scripts/smoke.mjs` launches headless Edge, exercises keyboard play, checks a synthetic USB controller and saves screenshots under build/. Set BROWSER to chrome to use an installed Chrome instead. Match PORT to the running server.

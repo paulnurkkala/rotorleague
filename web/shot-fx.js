@@ -51,13 +51,13 @@ export function shotSound(ctx){
         v.active=false
       }
     },
-    update(s,previous,camera){
+    update(s,previous,camera,me=0){
       const t=ctx.currentTime
       for(let i=0;i<voices.length;i++){
         const v=voices[i],b=i?weaponOffset(i-1):8
         const owner=s[i?b+6:3],power=owner<0?0:s[30+14*owner]
         if(power&&!s[4]){
-          const [level,balance]=spatial(camera,s[b],s[b+1],s[b+2],owner===0)
+          const [level,balance]=spatial(camera,s[b],s[b+1],s[b+2],owner===me)
           const wave=Math.sin(s[0]*.16)
           v.pan.pan.setTargetAtTime(balance,t,.025)
           v.charge.frequency.setTargetAtTime((i?540:340)+510*power+wave*9*power,t,.025)
@@ -69,26 +69,26 @@ export function shotSound(ctx){
         }
         const tick=i?b+9:140,origin=i?b+11:143
         if(s[tick]&&s[tick]!==previous[tick]){
-          burst(s[i?b+10:142],...spatial(camera,s[origin],s[origin+1],s[origin+2],s[i?b+8:141]===0),i?2:1)
+          burst(s[i?b+10:142],...spatial(camera,s[origin],s[origin+1],s[origin+2],s[i?b+8:141]===me),i?2:1)
         }
       }
       for(let i=0;i<6;i++)if(s[respawn+i]&&!previous[respawn+i]){
         const p=20+14*i
-        burst(1.6,...spatial(camera,s[p],s[p+1],s[p+2],i===0),.24)
+        burst(1.6,...spatial(camera,s[p],s[p+1],s[p+2],i===me),.24)
       }
     }
   }
 }
 const tau=Math.PI*2
-export function shotGraphics(c,s,project,w,h){
+export function shotGraphics(c,s,project,w,h,me=0){
   if(s[4])return
-  drawShot(c,s,project,w,h,8,s[3],s[141],s[140],s[142],143,false)
+  drawShot(c,s,project,w,h,me,8,s[3],s[141],s[140],s[142],143,false)
   for(let i=0;i<weaponCount;i++){
     const b=weaponOffset(i)
-    drawShot(c,s,project,w,h,b,s[b+6],s[b+8],s[b+9],s[b+10],b+11,true)
+    drawShot(c,s,project,w,h,me,b,s[b+6],s[b+8],s[b+9],s[b+10],b+11,true)
   }
 }
-function drawShot(c,s,project,w,h,b,owner,shooter,tick,strength,origin,violet){
+function drawShot(c,s,project,w,h,me,b,owner,shooter,tick,strength,origin,violet){
   const power=owner<0?0:s[30+14*owner]
   const age=(s[0]-tick)/250
   if(!power&&(shooter<0||age>.36))return
@@ -102,10 +102,10 @@ function drawShot(c,s,project,w,h,b,owner,shooter,tick,strength,origin,violet){
   }
   if(power){
     const [X,Y,,off,fullX,fullY]=project(s[b],s[b+1],s[b+2])
-    const x=owner===0?w/2:off?X:fullX
-    const y=owner===0?h/2:off?Y:fullY
-    const dist=Math.hypot(s[20]-s[b],s[21]-s[b+1],s[22]-s[b+2])
-    const radius=owner===0?26:off?17:Math.min(115,Math.max(21,h*.68/dist+8))
+    const x=owner===me?w/2:off?X:fullX
+    const y=owner===me?h/2:off?Y:fullY
+    const dist=Math.hypot(s[20+14*me]-s[b],s[21+14*me]-s[b+1],s[22+14*me]-s[b+2])
+    const radius=owner===me?26:off?17:Math.min(115,Math.max(21,h*.68/dist+8))
     const pulse=.5+.5*Math.sin(s[0]*.16)
     arc(x,y,radius,-Math.PI/2,tau*power-Math.PI/2,violet?'#d786ff':'#ffe964',2+power)
     for(let i=0;i<3;i++){
@@ -115,9 +115,9 @@ function drawShot(c,s,project,w,h,b,owner,shooter,tick,strength,origin,violet){
   }
   if(shooter>=0&&age>=0&&age<.36){
     const [X,Y,,off,fullX,fullY]=project(s[origin],s[origin+1],s[origin+2])
-    const x=shooter===0?w/2:off?X:fullX
-    const y=shooter===0?h/2:off?Y:fullY
-    const u=age/.36,r=(off&&shooter!==0 ? .55 : 1)*(20+(46+26*strength)*Math.sqrt(u))
+    const x=shooter===me?w/2:off?X:fullX
+    const y=shooter===me?h/2:off?Y:fullY
+    const u=age/.36,r=(off&&shooter!==me ? .55 : 1)*(20+(46+26*strength)*Math.sqrt(u))
     c.globalAlpha=(1-u)**2
     arc(x,y,r,0,tau,'#fffcd7',3)
     for(let i=0;i<12;i++){

@@ -8,7 +8,10 @@ if(pilot.axes&&!pilot.bindings){
   pilot.bindings=pilot.axes.map((a,i)=>manual(/^b/.test(a)?a:'a'+a,pilot.reversed[i])).concat(null,null)
 }
 const down=new Set()
-const devices=()=>[...(navigator.getGamepads?.()||[])].filter(g=>g&&g.connected!==false)
+function devices(){
+  try{return [...(navigator.getGamepads?.()||[])].filter(g=>g&&g.connected!==false)}
+  catch{return []}
+}
 const profileKey=g=>'rotor-calibration:'+layout(g)
 const rows=[]
 let draft, wizard, selected, page, signature
@@ -89,11 +92,14 @@ function discover(force=false){
   }
 }
 function openController(){
+  if(!navigator.getGamepads)$('plug').textContent='This browser cannot read controllers here. Try a desktop browser with gamepad support or use keyboard controls.'
   selected=null
   discover(true)
 }
-function calibrate(){
-  wizard=new Calibration(spring())
+function calibrate(quick=true){
+  wizard=new Calibration(spring(),quick)
+  $('progress').max=wizard.order.length+1
+  $('learned').textContent=''
   show('guide')
   displayStep()
 }
@@ -103,8 +109,8 @@ function displayStep(){
   const channel=channels[slot]
   const pad=spring()
   const active=slot===0||slot===1?'right':'left'
-  const direction=phase==='positive'?channel?.positive:phase==='negative'?(channel.negative||'fully down'):'center'
-  const gamepadHint=pad?'Use the '+active+' stick. ':''
+  const direction=phase==='positive'?(wizard.quick&&[0,3].includes(slot)?'left':channel?.positive):phase==='negative'?(channel.negative||'fully down'):'center'
+  const gamepadHint='Use the '+active+' stick. '
   const returning=phase==='return'
   const icon=rest?'•':sw?(returning?'○':pad?['RT','Y','Start'][slot-4]:'●'):({right:'→',left:'←',forward:'↑',back:'↓','fully up':'↑','fully down':'↓',center:'•'})[direction]
   const hint=rest
@@ -114,23 +120,24 @@ function displayStep(){
         'Activate and hold '+(pad?['the right trigger','Y','Start'][slot-4]+' or another control':'a switch or button')+'. '+(slot===4?'Hold to charge and release to throw.':'Skip to keep '+channel.fallback+' on the keyboard.'))
       :returning?(slot===2&&!pad?'Return throttle to minimum.':'Return the stick to center.')
       :gamepadHint+'Move '+channel.name.toLowerCase()+' '+direction+' and hold at the limit.'
-  describe($('counter'),'STEP '+(index+2)+' / 8')
+  describe($('counter'),(wizard.quick?'MODE 2   /   ':'')+'STEP '+(index+2)+' / '+$('progress').max)
   describe($('destination'),channel?.dest||'START')
   $('progress').value=index+2
-  describe($('title'),channel?.name||'Neutral position')
+  const prompt=['Move right stick left','Move right stick up','Move left stick up','Move left stick left','Activate shooting switch']
+  describe($('title'),wizard.quick&&!rest?(returning?(sw?'Release shooting switch':slot===2&&!pad?'Lower throttle fully':'Center '+active+' stick'):prompt[slot]):channel?.name||'Neutral position')
   describe($('instruction'),hint)
   describe($('symbol'),icon)
   const dots=$('diagram').querySelectorAll('i')
   for(const [i,dot] of dots.entries()){
-    const highlight=!rest&&!sw&&(!pad||i===Number(active==='right'))
+    const highlight=!rest&&!sw&&i===Number(active==='right')
     const offset={right:[28,0],left:[-28,0],forward:[0,-28],back:[0,28],'fully up':[0,-28],'fully down':[0,28]}[direction]||[0,0]
     if(slot===2&&!pad&&returning)offset[1]=28
     dot.style.transform=highlight?'translate('+offset[0]+'px,'+offset[1]+'px)':'none'
     dot.parentElement.classList.toggle('highlight',highlight)
   }
-  $('diagram').classList.toggle('single',!pad)
+  describe($('learned'),wizard.order.filter(i=>wizard.bindings[i]).map(i=>channels[i].name+' · '+label(wizard.bindings[i].key)).join('   /   '))
   $('back').hidden=$('retry').hidden=rest
-  $('skip').hidden=!sw
+  $('skip').hidden=!sw||wizard.quick
   $('neutral').hidden=!rest
   $('guide').dataset.phase=phase
   $('guide').dataset.slot=slot??'neutral'
@@ -181,7 +188,8 @@ export function configure(onSave){
   $('padTab').onclick=openController
   $('kind').onchange=setType
   $('assist').onchange=advice
-  $('calibrate').onclick=$('again').onclick=calibrate
+  $('calibrate').onclick=$('againQuick').onclick=()=>calibrate()
+  $('fullRange').onclick=$('again').onclick=()=>calibrate(false)
   $('cancelCal').onclick=selectDevice
   $('neutral').onclick=()=>{
     const g=current()
@@ -190,7 +198,7 @@ export function configure(onSave){
   $('retry').onclick=()=>{wizard.goto(wizard.index);displayStep()}
   $('skip').onclick=()=>{wizard.skip();finishStep()}
   $('back').onclick=()=>{
-    if(wizard.index===0)calibrate()
+    if(wizard.index===0)calibrate(wizard.quick)
     else{wizard.goto(wizard.index-1);displayStep()}
   }
   $('manual').onclick=()=>review([manual('a0'),manual('a1',true),manual('a2',true),manual('a3'),null,null,null],'Manual mapping')
@@ -237,7 +245,7 @@ export function configure(onSave){
   }
 }
 function finishStep(){
-  if(wizard.done)review(wizard.bindings,'Verify channels')
+  if(wizard.done)review(wizard.bindings,wizard.quick?'Mode 2 · Verify':'Verify channels')
   else displayStep()
 }
 export function refreshMeters(){

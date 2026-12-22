@@ -6,13 +6,15 @@
     "setup": "node scripts/setup.mjs",
     "build": "node scripts/build.mjs",
     "start": "npm run build && node scripts/server.mjs",
+    "lan": "npm run build && node scripts/server.mjs --lan",
     "test": "npm run build && node --test tests/*.test.mjs"
   },
   "dependencies": {
-    "three": "0.178.0",
     "@fontsource/barlow-condensed": "5.2.5",
+    "@fontsource/ibm-plex-mono": "5.2.5",
     "@fontsource/space-grotesk": "5.2.5",
-    "@fontsource/ibm-plex-mono": "5.2.5"
+    "three": "0.178.0",
+    "ws": "8.23.4"
   },
   "devDependencies": {
     "esbuild": "0.25.9",

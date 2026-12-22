@@ -1,5 +1,6 @@
 import { createFlight } from './flight.js'
 import {worldSize,respawn,corner,knockoutCount,heldWeapon} from './match.js'
+import {sights} from './snapshot.js'
 import {GoalRecorder} from './replay.js'
 
 const {instance:{exports:core}}=await WebAssembly.instantiateStreaming(fetch('./arena.wasm'))
@@ -9,32 +10,10 @@ let flight, rates, input, running=false, last=0, accumulator=0, lastPublish=0
 let queuedTap=false
 const recorder=new GoalRecorder()
 function send(goal=null){
-  let preview=[],sight=null
-  if(world[3]===0){
-    const shot=new Float32Array(core.memory.buffer,core.arena_shot(0),95)
-    const end=shot[94]?Math.ceil(shot[93]*10):30
-    preview=shot.slice(0,end*3)
-    if(shot[93])sight={pos:shot.slice(90,93),clear:!!shot[94]}
-  }
-  const aims=[]
-  for(let i=1;i<6;i++){
-    const pos=20+14*i
-    if(!world[pos+10])continue
-    const gold=world[3]===i
-    if(!gold&&heldWeapon(world,i)<0)continue
-    const end=new Float32Array(core.memory.buffer,core.arena_aim(i),3).slice()
-    const start=gold?world.slice(8,11):world.slice(pos,pos+3)
-    let path=null,crossing=null
-    if(gold){
-      const shot=new Float32Array(core.memory.buffer,core.arena_shot(i),95)
-      if(shot[94]){
-        crossing=shot.slice(90,93)
-        path=shot.slice(0,(Math.ceil(shot[93]*10)-1)*3)
-      }
-    }
-    aims.push({i,start,end,gold,path,crossing})
-  }
-  postMessage({world,preview,sight,aims,goal,quat:flight.body.quat,tilt:input.tilt,
+  const targets=sights(world,0,
+    i=>new Float32Array(core.memory.buffer,core.arena_shot(i),95),
+    i=>new Float32Array(core.memory.buffer,core.arena_aim(i),3).slice())
+  postMessage({world,...targets,goal,quat:flight.body.quat,tilt:input.tilt,
     rpm:Math.max(...flight.body.motorOmega)*30/Math.PI},goal?[goal.buffer]:[])
 }
 function update(){

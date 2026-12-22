@@ -9,6 +9,8 @@ export const channels=[
   {name:'Pause',dest:'AUX4',fallback:'Esc'}
 ]
 export const steps=[2,0,1,3,4,5,6]
+// Mode 2 follows the pilot's hands, independent of receiver channel order.
+export const modeTwo=[3,2,0,1,4]
 export const layout=pad=>[pad.id,pad.axes.length,pad.buttons.length,pad.mapping||''].join('|')
 export const isGamepad=pad=>pad.mapping==='standard'||/xbox|xinput/i.test(pad.id)
 export const xboxBindings=()=>[manual('a2'),manual('a3',true),manual('a1',true),manual('a0'),manual('b7'),manual('b3'),manual('b9')]
@@ -45,14 +47,16 @@ export function mapped(pad,bindings,spring=false){
 // One movement at a time. Require a sustained excursion so a noisy trim,
 // accidental diagonal or single stale sample cannot silently bind a stick.
 export class Calibration {
-  constructor(spring=false){
+  constructor(spring=false,quick=false){
     this.spring=spring
+    this.quick=quick
+    this.order=quick?modeTwo:steps
     this.bindings=Array(channels.length).fill(null)
     this.index=-1
     this.phase='idle'
   }
-  get slot(){return steps[this.index]}
-  get done(){return this.index===steps.length}
+  get slot(){return this.order[this.index]}
+  get done(){return this.index===this.order.length}
   begin(reference){
     this.reference={...reference}
     this.goto(0)
@@ -64,28 +68,28 @@ export class Calibration {
     this.pending=null
     this.warning=''
     this.peak=0
-    for(let i=index;i<steps.length;i++)this.bindings[steps[i]]=null
+    for(let i=index;i<this.order.length;i++)this.bindings[this.order[i]]=null
   }
   stable(token,now,ms){
     if(this.pending!==token){this.pending=token;this.start=now;return false}
     return now-this.start>=ms
   }
   skip(){
-    if(this.slot>=4)this.goto(this.index+1)
+    if(this.slot>=4&&!this.quick)this.goto(this.index+1)
   }
   update(raw,now){
     if(this.done||this.index<0)return
     const slot=this.slot
     const sw=slot>=4, throttle=slot===2&&!this.spring
-    const threshold=sw?.42:throttle?.68:.33
+    const threshold=sw?.42:throttle?.68:this.quick?.5:.33
     const ref=this.reference
     this.warning=''
     if(!this.key){
       const moved=Object.keys(raw).filter(k=>Math.abs(raw[k]-ref[k])>threshold)
       const eligible=moved.filter(k=>(sw||k[0]==='a')&&!this.bindings.some(b=>b?.key===k))
-      if(eligible.length!==1){
+      if(eligible.length!==1||moved.length>1){
         this.pending=null
-        if(eligible.length>1)this.warning='Several inputs moved. Return them to rest and move only one.'
+        if(moved.length>1)this.warning='Several inputs moved. Return them to rest and move only one.'
         else if(moved.some(k=>this.bindings.some(b=>b?.key===k)))this.warning='Already mapped. Try a different control.'
         else if(moved.length)this.warning='Use a stick axis for this step.'
         return
@@ -97,7 +101,7 @@ export class Calibration {
       this.sign=Math.sign(delta)
       this.peak=Math.abs(delta)
       this.pending=null
-      this.phase=sw||throttle?'return':'negative'
+      this.phase=this.quick||sw||throttle?'return':'negative'
     }
     const key=this.key
     const travel=(raw[key]-ref[key])*this.sign
@@ -109,11 +113,13 @@ export class Calibration {
       this.phase='return'
       this.pending=null
     }
-    if(!sw&&!throttle)this.opposite=Math.max(this.opposite,-travel)
+    if(!sw&&!throttle)this.opposite=this.quick?this.peak:Math.max(this.opposite,-travel)
     if(Math.abs(travel)>(sw?.14:.09)){this.pending=null;return}
     if(!this.stable('rest',now,160))return
     const low=sw||throttle?ref[key]:ref[key]-this.sign*this.opposite
-    this.bindings[slot]={key,low,mid:ref[key],high:ref[key]+this.sign*this.peak}
+    const binding={key,low,mid:ref[key],high:ref[key]+this.sign*this.peak}
+    if(this.quick&&(slot===3||slot===0))[binding.low,binding.high]=[binding.high,binding.low]
+    this.bindings[slot]=binding
     this.goto(this.index+1)
   }
 }

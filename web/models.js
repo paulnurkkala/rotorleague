@@ -15,7 +15,13 @@ export function mesh(parent,geometry,material,x=0,y=0,z=0){
   parent.add(obj)
   return obj
 }
-export const flat=color=>new T.MeshBasicMaterial({color})
+// The same immutable paint can share a draw call across all arena panels.
+// Mutable materials (e.g. a bludgeon's band) stay unique.
+const paints=new Map()
+export function flat(color){
+  if(!paints.has(color))paints.set(color,new T.MeshBasicMaterial({color}))
+  return paints.get(color)
+}
 export const solid=(color,metalness=.16,roughness=.55)=>new T.MeshStandardMaterial({color,metalness,roughness})
 export function box(g,m,x,y,z,w,h,d,r=0){
   return mesh(g,r?new RoundedBoxGeometry(w,h,d,2,r):new T.BoxGeometry(w,h,d),m,x,y,z)
@@ -216,7 +222,7 @@ export function bludgeon(parent){
   const g=group(parent),shell=group(g)
   const light=flat(0xf2cdff)
   mesh(shell,new T.IcosahedronGeometry(.455,1),solid(0x47138c,.47,.21))
-  const band=flat(0xc578ff)
+  const band=new T.MeshBasicMaterial({color:0xc578ff})
   for(let i=0;i<3;i++){
     const ring=mesh(shell,new T.TorusGeometry(.46,.042,5,32),band)
     ring.rotation.set(i===1?1.57:0,i===2?1.57:0,0)
@@ -228,8 +234,8 @@ export function bludgeon(parent){
   const tail=group(g)
   for(let j=1;j<=5;j++)glow(tail,0xff386f,2.6-j*.28,0,0,-j*.65,.85-j*.13)
   const v=new T.Vector3()
-  function update(s,b,onboard=true){
-    g.visible=!onboard||s[b+6]!==0
+  function update(s,b,onboard=true,me=0){
+    g.visible=!onboard||s[b+6]!==me
     const flying=s[b+7]>0,owner=s[b+6],charge=owner<0?0:s[30+14*owner]
     g.position.set(s[b+1],s[b+2],-s[b])
     shell.rotation.set(s[0]*.012,s[0]*.016,0)

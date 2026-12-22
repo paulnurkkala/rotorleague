@@ -1,0 +1,135 @@
+import {pilot,sticks} from './controls.js'
+import {names} from './match.js'
+import {unpack} from './snapshot.js'
+
+const $=id=>document.getElementById(id)
+const defaults=names.slice()
+const bots=['FROST',...names.slice(1)]
+const status=msg=>$('lanStatus').textContent=msg
+const lobby=$('lobby')
+export function multiplayer({audio,receive,waiting,quit}){
+  let socket,me=-1,playing=false
+  const send=msg=>{
+    if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(msg))
+  }
+  function close(reason){
+    const prev=socket
+    socket=null
+    prev?.close()
+    me=-1
+    playing=false
+    names.splice(0,6,...defaults)
+    $('roster').hidden=true
+    $('joinForm').hidden=false
+    $('join').disabled=false
+    if(reason)status(reason)
+    if(prev)quit()
+  }
+  function roster(data){
+    me=data.me
+    const captain=data.captain===me
+    data.pilots.forEach((name,i)=>names[i]=name||bots[i])
+    const next=data.phase
+    if(next==='lobby'){
+      if(playing){
+        playing=false
+        waiting()
+        lobby.showModal()
+      }
+      $('joinForm').hidden=true
+      $('roster').hidden=false
+      $('team').textContent=me<3?'Your team · Blue':'Your team · Orange'
+      $('occupied').textContent=data.pilots.filter(Boolean).length+' / 6 pilots'
+      $('blue').replaceChildren()
+      $('orange').replaceChildren()
+      data.pilots.forEach((name,i)=>{
+        const row=document.createElement('li'),badge=document.createElement('small')
+        row.textContent=names[i]
+        badge.textContent=!name?'BOT':(i===me?'YOU ':'')+(data.captain===i?'CAPTAIN':'')
+        if(i===me)row.className='self'
+        if(!name)row.className='bot'
+        row.append(badge)
+        $(i<3?'blue':'orange').append(row)
+      })
+      $('kickoff').hidden=!captain
+      $('kickoff').disabled=false
+      status(captain?'You’re captain. Start when ready. Bots fill empty seats.':'Waiting for '+names[data.captain]+' to start the match.')
+    }
+  }
+  $('callsign').value=localStorage.getItem('rotor-pilot-name')||''
+  $('lan').onclick=async()=>{
+    status('Choose a name to join. You can take a bot’s seat during a match.')
+    lobby.showModal()
+    $('callsign').select()
+    try{
+      const {urls}=await (await fetch('/lan.json')).json()
+      $('inviteLabel').textContent=urls.length?'Invite pilots on this network':'Local only · Run npm run lan to host on your network'
+      $('address').textContent=urls.includes(location.origin)?location.origin:urls[0]||location.origin
+      const picker=$('networks')
+      picker.hidden=urls.length<=1
+      picker.replaceChildren(...urls.map(url=>new Option(url,url)))
+      picker.value=$('address').textContent
+      picker.onchange=()=>{$('address').textContent=picker.value}
+      $('copyLink').hidden=!urls.length
+    }catch{status('Start the latest Rotor League server with npm run lan.')}
+  }
+  $('copyLink').onclick=async()=>{
+    const address=$('address')
+    try{await navigator.clipboard.writeText(address.textContent)}
+    catch{
+      const selection=getSelection()
+      selection.selectAllChildren(address)
+      if(!document.execCommand('copy'))return
+      selection.removeAllRanges()
+    }
+    $('copyLink').textContent='Copied'
+    setTimeout(()=>$('copyLink').textContent='Copy link',1600)
+  }
+  $('joinForm').onsubmit=e=>{
+    e.preventDefault()
+    if(socket)return
+    const name=$('callsign').value.trim()
+    if(!name)return status('Enter your pilot name.')
+    const input=sticks()
+    if(!input)return status('Connect your controller or choose keyboard in Controls before joining.')
+    audio()
+    $('join').disabled=true
+    status('Connecting your aircraft…')
+    const url=new URL('/room',location.href)
+    url.protocol=location.protocol==='https:'?'wss:':'ws:'
+    const ws=socket=new WebSocket(url)
+    ws.binaryType='arraybuffer'
+    const timeout=setTimeout(()=>{if(socket===ws&&me<0)close('No response. Check your LAN connection and retry.')},12000)
+    ws.onopen=()=>{if(socket===ws)send({type:'join',name,rates:pilot.rates,tilt:input.tilt})}
+    ws.onmessage=({data})=>{
+      if(socket!==ws)return
+      if(typeof data==='string'){
+        const msg=JSON.parse(data)
+        if(msg.type==='room'){
+          clearTimeout(timeout)
+          localStorage.setItem('rotor-pilot-name',name)
+          roster(msg)
+        }
+      }else if(me>=0){
+        const frame=unpack(data,me)
+        const first=!playing
+        if(first){playing=true;lobby.close()}
+        receive(frame,first)
+      }
+    }
+    ws.onclose=e=>{
+      clearTimeout(timeout)
+      if(socket!==ws)return
+      close(e.reason||'Disconnected from the arena. Check the host and rejoin.')
+      if(!lobby.open)lobby.showModal()
+    }
+  }
+  $('kickoff').onclick=()=>{
+    $('kickoff').disabled=true
+    send({type:'start',botAim:Number($('botAim').value)})
+  }
+  $('leaveRoom').onclick=()=>{close();lobby.close()}
+  lobby.oncancel=()=>close()
+  window.addEventListener('pagehide',()=>socket?.close())
+  return {send,close,get active(){return !!socket},get playing(){return playing}}
+}

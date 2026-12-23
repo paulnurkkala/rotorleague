@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {room} from './room.mjs'
 import {createFlight} from '../public/flight.js'
-import {countdown} from '../web/match.js'
+import {countdown,goalHoldTicks,iced} from '../web/match.js'
 const core=new WebAssembly.Instance(new WebAssembly.Module(readFileSync('public/arena.wasm'))).exports
 const match=room(core),s=match.world
 const browser=await chromium.launch({channel:process.env.BROWSER||'chrome',args:['--enable-unsafe-swiftshader']})
@@ -43,12 +43,18 @@ try{
   const a=await client('North'),b=await client('South')
   await a.click('#kickoff')
   await waitUntil(()=>s[0]>820)
-  function goal(){
+  async function goal(){
+    // A staged close shot must not inherit a prior release from the wrong half.
     s[3]=-1
+    s[iced]=0
+    const start=performance.now()
     s.set([50.75,0,16,30,0,0],8)
+    await Promise.all([a,b].map(async p=>{
+      await p.waitForSelector('#replay:visible')
+      assert.ok(performance.now()-start>=goalHoldTicks*4-80,'preserve the scoring beat before replay')
+    }))
   }
-  goal()
-  await Promise.all([a,b].map(p=>p.waitForSelector('#replay:visible')))
+  await goal()
   const tick=s[0]
   assert.equal(await b.isVisible('#replayToggle'),false)
   await b.keyboard.press('c')
@@ -63,10 +69,9 @@ try{
   await b.waitForSelector('#replay',{state:'hidden'})
   await waitUntil(()=>s[0]>tick+820)
   s[0]=74800
-  await waitUntil(()=>s[0]>=74980)
+  await waitUntil(()=>s[0]>=74900)
   s[0]=74999
-  goal()
-  for(const p of [a,b])await p.waitForSelector('#replay:visible')
+  await goal()
   for(const p of [a,b])await p.waitForSelector('#pause:visible')
   assert.equal(match.phase,'results')
   assert.deepEqual(errors,[])

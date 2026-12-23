@@ -293,27 +293,3 @@ export function bludgeon(parent){
   }
   return {g,update}
 }
-export function explosion(parent){
-  const g=group(parent),lines=[]
-  // Expanding fragments are oriented in world space around the impact.
-  for(let i=0;i<42;i++){
-    const a=i*2.39996,y=(i+.5)/21-1,r=Math.sqrt(1-y*y)
-    const v=new T.Vector3(r*Math.cos(a),y,r*Math.sin(a)).multiplyScalar(.56+.43*Math.random())
-    lines.push(...v.toArray(),...v.multiplyScalar(.57).toArray())
-  }
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(lines,3))
-  const sparks=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xffdba1,transparent:true}))
-  g.add(sparks)
-  const fire=glow(g,0xff3a13,10,0,0,0),core=glow(g,0xffeeee,4,0,0,0)
-  g.visible=false
-  return {g,update(position,age){
-    g.visible=age>=0&&age<1
-    if(!g.visible)return
-    g.position.copy(position)
-    sparks.scale.setScalar(.7+5*Math.sqrt(age))
-    sparks.material.opacity=1-age
-    fire.material.opacity=1.6*(1-age)**2
-    core.material.opacity=2*(1-age)**4
-  }}
-}

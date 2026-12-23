@@ -7,7 +7,9 @@ export function replayLeadTime(seconds){
   const slow=Math.min(seconds,replaySlow)
   return (seconds-slow)/replayFast+slow/replaySlow
 }
+export const goalHoldTicks=225 // .9 seconds in each pilot's live view
 export const multiplayerReplayTicks=Math.round(250*(replayLeadTime(replayLeadTicks/250)+replayTail))
+export const multiplayerGoalTicks=goalHoldTicks+multiplayerReplayTicks
 export const iceTick=326,icePilot=327,iced=328
 export const countdown=290,overtime=291
 export const lane=281,kickoffAge=287,scorer=288,assister=289

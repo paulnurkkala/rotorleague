@@ -55,11 +55,11 @@ export function replayControls({enter,leave,burst}){
     t=Number(seek.value)*clip.duration/1000
   }
   return {
-    network(selected,remaining,input){
-      if(selected)show(selected,'play',input)
+    start(selected,input){show(selected,'play',input)},
+    sync(remaining){
       if(!shared||!clip)return
       if(!remaining){close();return}
-      elapsed=(multiplayerReplayTicks-remaining)/250
+      elapsed=Math.max(0,(multiplayerReplayTicks-remaining)/250)
     },
     reset(){
       clip=null
@@ -68,7 +68,7 @@ export function replayControls({enter,leave,burst}){
       $('clips').replaceChildren()
       $('archive').hidden=true
     },
-    record(samples,live,input){
+    record(samples){
       const recorded=goalClip(samples)
       clips.push(recorded)
       const score=recorded.blue+' – '+recorded.orange
@@ -76,7 +76,7 @@ export function replayControls({enter,leave,burst}){
       $('clips').add(new Option(score+'  /  '+title+'  /  '+clock(Math.ceil(recorded.remaining)),clips.length-1))
       $('clips').selectedIndex=clips.length-1
       $('archive').hidden=false
-      if(live&&instant.checked)show(recorded,'play',input)
+      return instant.checked?recorded:null
     },
     review(source,input){show(clips[$('clips').selectedIndex],source,input)},
     hold(){if(!shared)toggle(false)},

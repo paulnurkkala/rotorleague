@@ -2,9 +2,72 @@ import * as T from 'three'
 import {glow,blue,orange} from './models.js'
 import {worldSize,replayTail} from './match.js'
 
+// The match stops at the crossing tick. Let the rendered ball carry on
+// into a short-lived net pinned to the ring, without changing any scores,
+// positions in the replay buffer or the next kickoff.
+function goalNet(scene){
+  const root=new T.Group()
+  scene.add(root)
+  root.visible=false
+  const bands=10,spokes=32,tau=2*Math.PI
+  const grid=new T.BufferGeometry()
+  const points=new T.BufferAttribute(new Float32Array((bands+1)*spokes*3),3)
+  const links=[]
+  for(let j=1;j<=bands;j++)for(let i=0;i<spokes;i++){
+    const n=j*spokes+i,adj=j*spokes+(i+1)%spokes
+    links.push(n,n-spokes,adj,n-spokes)
+  }
+  grid.setIndex(links)
+  grid.setAttribute('position',points)
+  const net=new T.LineSegments(grid,new T.LineBasicMaterial({transparent:true,depthWrite:false}))
+  net.frustumCulled=false
+  const pulse=new T.Mesh(new T.RingGeometry(.965,1,96),
+    new T.MeshBasicMaterial({transparent:true,depthWrite:false,side:T.DoubleSide}))
+  root.add(net,pulse)
+  const strike=glow(root,0xffbe28,6,0,0,0)
+  return {
+    hide(){root.visible=false},
+    update(s,age,ball){
+      root.visible=age>=0&&age<1.15
+      if(age<0)return
+      const side=s[6]?1:-1,r=s[19],team=s[6]?orange:blue
+      root.position.set(0,s[18],side*s[17])
+      // Follow the incoming vector, then let the elastic pocket rebound.
+      const t=1-Math.exp(-age*7)
+      const travel=t*(.10+.075*Math.sin(7*age)*Math.exp(-age*2))
+      const depth=Math.min(5,Math.abs(s[11])*travel)+Math.abs(s[8])-s[17]
+      const x=s[9]+s[12]*travel,y=s[10]-s[18]+s[13]*travel
+      const scale=Math.min(1,(r-.35)/Math.max(.01,Math.hypot(x,y)))
+      const fade=Math.min(1,(1.15-age)*2.6)
+      ball.position.set(x*scale,s[18]+y*scale,side*(s[17]+depth))
+      if(!root.visible)return
+      strike.position.set(x*scale,y*scale,side*depth)
+      strike.material.opacity=.8*Math.exp(-4*age)
+      for(let j=0;j<=bands;j++){
+        const u=j/bands
+        const ripple=age-u*.29
+        const dz=ripple>0?.85*Math.sin(23*ripple)*Math.exp(-5*ripple)*Math.sin(Math.PI*u):0
+        for(let i=0;i<spokes;i++){
+          const a=(i-j*.5)*tau/spokes
+          points.setXYZ(j*spokes+i,x*scale*(1-u)+r*u*Math.cos(a),y*scale*(1-u)+r*u*Math.sin(a),
+            side*((depth+.72)*(1-u*u)+dz))
+        }
+      }
+      points.needsUpdate=true
+      net.material.color.setHex(team).lerp(white,.68*Math.exp(-age*3))
+      net.material.opacity=.83*fade
+      pulse.scale.setScalar(r*(1+1.5*t*t))
+      pulse.material.color.setHex(team).lerp(white,.4)
+      pulse.material.opacity=.92*Math.max(0,1-age*1.55)**2
+    }
+  }
+}
+const white=new T.Color(0xffffff)
+
 // Drive the trail and fragments from replay time so they also run
 // backwards when scrubbing. None of this writes to the match state.
 export function goalEffects(scene){
+  const net=goalNet(scene)
   const root=new T.Group(),burst=new T.Group()
   root.visible=false
   scene.add(root);root.add(burst)
@@ -56,5 +119,5 @@ export function goalEffects(scene){
     sparks.instanceColor.needsUpdate=sparks.instanceMatrix.needsUpdate=true
     sparks.material.opacity=Math.max(0,1-fade*fade)
   }
-  return {update,hide(){root.visible=false}}
+  return {update,net,hide(){root.visible=false;net.hide()}}
 }

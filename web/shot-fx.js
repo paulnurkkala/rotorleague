@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {weaponCount,weaponOffset,respawn} from './match.js'
+import {blast,oneShot} from './impact-audio.js'
+import {weaponCount,weaponOffset,respawn,killer,knockoutCount} from './match.js'
 
 // The release timestamp survives message coalescing and distinguishes a
 // real throw from a tackle or a lost payload during recovery.
@@ -19,6 +20,17 @@ function voice(ctx){
   return {charge,gain,pan,active:false}
 }
 export function shotSound(ctx){
+  const detonate=oneShot(ctx,blast)
+  function knockouts(s,prev,camera,me=0){
+    for(let i=0;i<6;i++){
+      if(s[respawn+i]<=0||prev[respawn+i]!==0||s[killer+i]<0)continue
+      const p=20+14*i,hit=s[killer+i]===me
+      const [level,balance]=spatial(camera,s[p],s[p+1],s[p+2],i===me)
+      // Keep a distant direct hit satisfying without losing its direction.
+      const chain=Math.max(0,s[knockoutCount+i]-1)
+      detonate((hit ? .87 : level*.84)/(1+.45*chain),hit?balance*.62:balance,1+.055*chain-.018*(i%3))
+    }
+  }
   const voices=Array.from({length:weaponCount+1},()=>voice(ctx))
   const noise=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.32),ctx.sampleRate)
   const samples=noise.getChannelData(0)
@@ -45,6 +57,7 @@ export function shotSound(ctx){
     kick.start();kick.stop(t+.31)
   }
   return {
+    knockouts,
     stop(){
       for(const v of voices){
         v.gain.gain.setTargetAtTime(0,ctx.currentTime,.015)
@@ -72,10 +85,7 @@ export function shotSound(ctx){
           burst(s[i?b+10:142],...spatial(camera,s[origin],s[origin+1],s[origin+2],s[i?b+8:141]===me),i?2:1)
         }
       }
-      for(let i=0;i<6;i++)if(s[respawn+i]&&!previous[respawn+i]){
-        const p=20+14*i
-        burst(1.6,...spatial(camera,s[p],s[p+1],s[p+2],i===me),.24)
-      }
+      knockouts(s,previous,camera,me)
     }
   }
 }

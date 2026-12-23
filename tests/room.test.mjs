@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {room,controls} from '../scripts/room.mjs'
 import {createFlight} from '../public/flight.js'
 import {pack,unpack} from '../web/snapshot.js'
-import {latestKnockout,killer,respawn,respawnTicks,weaponOffset,weaponCount,spawnOffset,countdown,kickoffAge,worldSize,multiplayerReplayTicks} from '../web/match.js'
+import {latestKnockout,killer,respawn,respawnTicks,weaponOffset,weaponCount,spawnOffset,countdown,kickoffAge,worldSize,multiplayerReplayTicks,goalHoldTicks} from '../web/match.js'
 
 const wasm=new WebAssembly.Module(readFileSync('public/arena.wasm'))
 const input={roll:0,pitch:0,yaw:0,throttle:0,tilt:.3}
@@ -71,8 +71,11 @@ test('shared room handles teams, synchronized flight, a goal, results, departure
   assert.equal(s[1],1)
   assert.ok(s[4]>0)
   const tick=s[0]
-  assert.equal(s[4],multiplayerReplayTicks-4)
-  for(let ticks=multiplayerReplayTicks-20;ticks>0;ticks-=20)match.step(t+=Math.min(80,ticks*4))
+  assert.equal(s[4],goalHoldTicks+multiplayerReplayTicks-4)
+  for(let ticks=goalHoldTicks-4;ticks>0;ticks-=20)match.step(t+=Math.min(80,ticks*4))
+  assert.equal(s[0],tick)
+  assert.equal(a.ws.packet[4],multiplayerReplayTicks)
+  for(let ticks=multiplayerReplayTicks-16;ticks>0;ticks-=20)match.step(t+=Math.min(80,ticks*4))
   assert.equal(b.ws.packet[4],16)
   assert.deepEqual(payloads(b.ws.packet),atGoal,'replay preserves the scoring frame')
   assert.equal(s[0],tick)

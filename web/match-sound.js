@@ -1,6 +1,8 @@
+import {horn,oneShot} from './impact-audio.js'
 import {countdown,overtime} from './match.js'
 // Short procedural cues use the same AudioContext as the motors and throws.
 export function matchSound(ctx){
+  const airHorn=oneShot(ctx,horn)
   const crowd=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*1.65),ctx.sampleRate)
   const noise=crowd.getChannelData(0)
   for(let i=0;i<noise.length;i++)noise[i]=Math.random()*2-1
@@ -16,7 +18,7 @@ export function matchSound(ctx){
     osc.connect(gain).connect(ctx.destination)
     osc.start(t);osc.stop(t+duration)
   }
-  function goal(team){
+  function cheer(){
     const t=ctx.currentTime
     const roar=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain()
     roar.buffer=crowd
@@ -29,10 +31,11 @@ export function matchSound(ctx){
     gain.gain.exponentialRampToValueAtTime(.001,t+1.62)
     roar.connect(filter).connect(gain).connect(ctx.destination)
     roar.start(t)
-    note(150,36,.4,.18)
-    for(const hz of team?[220,165,110]:[220,330,440]){
-      note(hz*.94,hz,1.14,.067,.04,'triangle')
-    }
+  }
+  function goal(){
+    note(154,42,.36,.2)
+    cheer()
+    airHorn()
   }
   function finish(won){
     const notes=won?[392,494,587,784]:[330,294,247,196]
@@ -68,5 +71,5 @@ export function matchSound(ctx){
       }
     }
   }
-  return {goal,finish,update}
+  return {goal,cheer,finish,update}
 }

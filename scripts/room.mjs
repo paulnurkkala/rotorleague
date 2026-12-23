@@ -2,7 +2,7 @@ import {readFile} from 'node:fs/promises'
 import {randomInt} from 'node:crypto'
 import {WebSocketServer,WebSocket} from 'ws'
 import {createFlight} from '../public/flight.js'
-import {multiplayerReplayTicks,isGoalie,worldSize,respawn,heldWeapon,countdown} from '../web/match.js'
+import {multiplayerGoalTicks,isGoalie,worldSize,respawn,heldWeapon,countdown} from '../web/match.js'
 import {tuning} from '../web/tuning.js'
 import {pack} from '../web/snapshot.js'
 
@@ -139,11 +139,11 @@ export function room(core){
       }
       for(const s of order)if(world[respawn+s.slot]===1)reset(s)
       core.arena_step()
-      if(!frozen&&world[4])world[4]=multiplayerReplayTicks
+      if(!frozen&&world[4])world[4]=multiplayerGoalTicks
       if(world[countdown]===750)for(const s of order)reset(s)
       if(world[5]>=0){
         phase='results'
-        finishAt=now+9000+(world[4]?multiplayerReplayTicks*4:0)
+        finishAt=now+9000+(world[4]?multiplayerGoalTicks*4:0)
         publish()
         roster()
         return

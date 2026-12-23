@@ -3,8 +3,9 @@ import {updateRotors} from './rotors.js'
 import {multiplayer,online,thrustScale} from './lan.js'
 import {tuner} from './tuner.js'
 import {arena,foundry} from './arena.js'
-import {racer,rival,orb,glow,blue,orange,bludgeon,explosion} from './models.js'
-import {worldSize,knockoutAward,icePilot,iceTick,mapId,spawnOffset,isGoalie,weaponCount,weaponOffset,respawn,respawnTicks,heldWeapon,names,pilotStats,statsOffset} from './match.js'
+import {racer,rival,orb,glow,blue,orange,bludgeon} from './models.js'
+import {explosion} from './explosion.js'
+import {goalHoldTicks,multiplayerGoalTicks,worldSize,knockoutAward,icePilot,iceTick,mapId,spawnOffset,isGoalie,weaponCount,weaponOffset,respawn,respawnTicks,heldWeapon,names,pilotStats,statsOffset} from './match.js'
 import {shotSound} from './shot-fx.js'
 import {getFov,setFov,configure,sticks,key,clearKeys,refreshMeters,pilot,adjustTilt} from './controls.js'
 import {hud} from './hud.js'
@@ -47,7 +48,7 @@ fill.position.set(-6,1,-1)
 showroom.add(new T.HemisphereLight(0xe8edff,0x9b8294,1.65),sun,rim,fill)
 const aircraft=Array.from({length:6},(_,i)=>rival(scene,i<3?blue:orange))
 const weapons=Array.from({length:weaponCount},()=>bludgeon(scene))
-const bursts=aircraft.map(()=>explosion(scene))
+const bursts=aircraft.map((_,i)=>explosion(scene,i))
 const effects=goalEffects(scene)
 const ball=orb(scene)
 const energy=glow(ball,0xffc83d,6,0,0,0,0)
@@ -73,10 +74,8 @@ const lan=multiplayer({
       replays.reset()
       begin(sticks()||{})
     }
-    const clip=netReplay.push(data)
-    const show=clip&&mode==='play'
-    receive(data,show)
-    if(show||mode==='replay')replays.network(show?clip:null,data.world[4],sticks())
+    receive(data,netReplay.push(data))
+    if(mode==='replay')replays.sync(data.world[4])
   },
   waiting:restoreMenu,
   quit:restoreMenu
@@ -95,12 +94,12 @@ function restoreMenu(){
   shots?.stop()
   clearKeys()
   frame=soloFrame
-  restartAt=0
+  pendingReplay=null
   award=null
 }
 let tiltUntil=0,fovUntil=0
 let award=null,boardUpdate=0
-let playWhenReady=false,restartAt=0
+let playWhenReady=false,goalAt=0,pendingReplay=null
 const replays=replayControls({
   enter(){
     hotkeys.close()
@@ -121,7 +120,7 @@ const replays=replayControls({
     else if(!sticks())pause()
     else play()
   },
-  burst(team){if(sound)stadium?.goal(team)}
+  burst(){if(sound)stadium?.cheer()}
 })
 function standings(element){
   const rows=names.map((name,i)=>{
@@ -167,7 +166,8 @@ function send(type,props={}){
 function init(){
   ready=false
   award=null
-  restartAt=0
+  pendingReplay=null
+  effects.hide()
   replays.reset()
   $('notice').textContent='Initializing flight controller…'
   $('training').disabled=$('testFlight').disabled=$('lan').disabled=$('start').disabled=true
@@ -199,7 +199,7 @@ worker.onmessage=({data})=>{
     receive(data)
   }
 }
-function receive(data,sharedGoal=false){
+function receive(data,sharedClip=null){
     if(data.drill){
       const shooting=data.drill.kind==='shooting'
       if(shooting&&data.drill.progress>progress){
@@ -211,7 +211,9 @@ function receive(data,sharedGoal=false){
           if(!frame?.drill?.result){
             shots.stop()
             const win=shooting?data.drill.result==='GOAL':['SAVE','INTERCEPTION'].includes(data.drill.result)
-            tone(win?760:105,.28)
+            if(data.drill.result==='GOAL')stadium.goal()
+            else if(data.drill.result==='KNOCKOUT')shots.knockouts(data.world,frame.world,camera)
+            else tone(win?760:105,.28)
           }
         }else if(frame?.drill&&data.world[0]>=frame.world[0])shots.update(data.world,frame.world,camera,0)
         else tone(350,.15)
@@ -228,6 +230,7 @@ function receive(data,sharedGoal=false){
     if(mode==='play'&&frame&&!data.practice){
       const me=data.me??0
       const s=data.world,prev=frame.world,k=statsOffset(me)
+      if((s[4]&&!prev[4])||s[0]<prev[0]||(s[respawn+me]>0&&!prev[respawn+me]))award=null
       const earned=s[k]-prev[k]
       if(earned>0&&s[iceTick]===prev[iceTick]){
         const event=knockoutAward(s,prev,me)||(s[k+1]>prev[k+1]?'GOAL':s[k+4]>prev[k+4]?'SAVE':s[k+6]>prev[k+6]?'ASSIST':
@@ -236,24 +239,31 @@ function receive(data,sharedGoal=false){
       }
       if(sound)shots.update(s,prev,camera,me)
       if(sound)stadium.update(s,prev,me)
-      if(!sharedGoal&&lan.playing&&s[4]&&!prev[4]&&sound)stadium.goal(s[6])
-      if(data.goal)tone(540,.20)
-      else if(prev[respawn+me]&&!s[respawn+me])tone(410,.25)
+      if(prev[respawn+me]&&!s[respawn+me])tone(410,.25)
       else if(heldWeapon(s,me)>=0&&heldWeapon(prev,me)<0)tone(740,.23)
       else if(s[104+me]&&!prev[104+me])tone(82,.32)
       else if(s[3]===me&&prev[3]!==me)tone(480)
       else if(s[116+me]&&!prev[116+me])tone(105,.14)
       else if(s[3]>=0&&s[3]!==me&&prev[3]===me)tone(260)
     }
+    const scored=data.goal||sharedClip
     frame=data
-    if(data.goal){
-      replays.record(data.goal,mode==='play',sticks())
+    if(scored){
+      const clip=data.goal?replays.record(data.goal):sharedClip
       if(mode==='play'){
-        if(sound)stadium.goal(data.world[6])
-        restartAt=performance.now()+1200
+        // Hold the actual scoring view. A late network packet has already
+        // used part of the shared hold, including on a match-winning goal.
+        const elapsed=sharedClip?Math.max(0,multiplayerGoalTicks-data.world[4])*4:0
+        goalAt=performance.now()-elapsed
+        pendingReplay=clip
+        mode='goal'
+        hotkeys.close()
+        $('board').hidden=true
+        shots.stop()
+        if(sound)stadium.goal()
       }
     }
-    if(!sharedGoal&&frame.world[5]>=0&&(mode==='play'||mode==='pause')){
+    if(frame.world[5]>=0&&(mode==='play'||mode==='pause')){
       // A final snapshot can arrive just after the pilot paused.
       mode='play'
       pause(true)
@@ -297,7 +307,7 @@ function begin(input){
     record('start')
   }
   enableAudio()
-  restartAt=0
+  pendingReplay=null
   hotkeys.close()
   $('pause').close();$('home').hidden=true;$('hud').hidden=false
   mode='play'
@@ -634,13 +644,19 @@ function renderFlight(replay=null){
     camera.fov=getFov()
   }else sight=replayCamera(camera,s,replay.clip,replay.time,replay.view)
   camera.updateProjectionMatrix()
-  drawWorld(data,me,onboard,sight)
+  const rest=data.drill?.result?(340-data.drill.rest)/250:0
+  const age=replay?replay.time-replay.clip.finish:mode==='goal'?Math.max(0,(performance.now()-goalAt)/1000):
+    data.drill?.result==='GOAL'?rest:-1
+  drawWorld(data,me,onboard,sight,Math.max(rest,age,0))
+  effects.net.update(s,age,ball)
   if(replay)effects.update(replay.clip,s,replay.time)
   renderer.render(scene,camera)
   if(replay)return
+  frame.goalAge=age
+  frame.rest=rest
   drawHud()
 }
-function drawWorld(data,me,onboard,sight){
+function drawWorld(data,me,onboard,sight,frozen=0){
   const {world:s,quat:[w,x,y,z]}=data
   showFoundry(s[mapId]===1,sight)
   cage.material.opacity=me<0?.044:.13
@@ -648,8 +664,9 @@ function drawWorld(data,me,onboard,sight){
     const k=20+i*14,g=aircraft[i]
     g.visible=!practice&&(!onboard||i!==me)&&!s[respawn+i]
     g.position.set(s[k+1],s[k+2],-s[k])
-    bursts[i].update(g.position,(respawnTicks-s[respawn+i])/125)
-    if(onboard&&i===me)bursts[i].g.visible=false
+    const age=(respawnTicks-s[respawn+i])/250+frozen
+    const atSpawn=onboard&&i===me&&s[respawn+i]>0&&g.position.distanceTo(camera.position)<5
+    bursts[i].update(g.position,atSpawn?-1:age,camera)
     // Raise the silhouette's apparent width at range without touching
     // the match collision hull or altering close-up scale.
     g.setGoalie(isGoalie(s,i))
@@ -793,7 +810,20 @@ function render(ms){
     gain.gain.setTargetAtTime(mode==='play'&&sound&&!frame?.world[respawn+(frame?.me??0)] ? .019 : 0,audio.currentTime,.03)
     if(frame)motor.frequency.setTargetAtTime(65+frame.rpm/42,audio.currentTime,.05)
   }
-  if(mode==='play'&&restartAt&&ms>=restartAt)play()
+  if(mode==='goal'&&(ms-goalAt>=goalHoldTicks*4||(lan.playing&&!frame.world[4]))){
+    const clip=pendingReplay
+    pendingReplay=null
+    effects.hide()
+    if(clip&&(!lan.playing||frame.world[4])){
+      replays.start(clip,sticks())
+      if(lan.playing)replays.sync(frame.world[4])
+    }else{
+      mode='play'
+      if(frame.world[5]>=0)pause(true)
+      else if(!sticks())pause()
+      else play()
+    }
+  }
   if(mode==='play')poll()
   renderer.clear()
   if(!$('feedback').open&&(mode==='pause'||mode==='end'||mode==='tuning')&&pilot.radio){

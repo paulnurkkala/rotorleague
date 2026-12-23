@@ -59,6 +59,33 @@ function drawAim(c,camera,w,h,aim,me){
   }
   c.restore()
 }
+// The camera moves to spawn immediately. Let the edges catch the
+// impact while keeping the center, countdown and incoming play readable.
+function impact(c,w,h,age){
+  if(age<0||age>.54)return
+  const x=w/2,y=h/2,t=age/.54
+  c.save()
+  c.translate(x,y)
+  c.globalAlpha=(1-t)**2
+  const glare=c.createRadialGradient(0,0,0,0,0,Math.hypot(x,y))
+  glare.addColorStop(0,'#ffebad08')
+  glare.addColorStop(.58,'#ff813153')
+  glare.addColorStop(1,'#ff3516fa')
+  c.fillStyle=glare
+  c.fillRect(-x,-y,w,h)
+  c.scale(x,y)
+  for(let i=0;i<44;i++){
+    const a=i*2.39996,r=.32+(i*13%19)*.024+1.45*t
+    c.rotate(a)
+    c.fillStyle=i%3?'#ffe09b':'#ff6827'
+    c.beginPath()
+    c.moveTo(r,0);c.lineTo(r+.11+i%5*.064,-.006);c.lineTo(r+.12,.007)
+    c.fill()
+    c.rotate(-a)
+  }
+  c.restore()
+}
+
 export function hud(canvas,camera,data){
   const me=data.me??0,side=me<3?1:-1,myTeam=+(me>=3)
   const state=data.world,p=state.subarray(20+me*14,34+me*14),owner=state[3]
@@ -67,6 +94,10 @@ export function hud(canvas,camera,data){
   const c=canvas.getContext('2d')
   c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0)
   c.clearRect(0,0,w,h)
+  if(state[respawn+me]>0){
+    const age=(respawnTicks-state[respawn+me])/250+Math.max(data.rest||0,data.goalAge||0)
+    impact(c,w,h,age)
+  }
   c.textAlign='center';c.textBaseline='middle'
   c.shadowColor='#020612';c.shadowBlur=data.fast?0:4
   function text(str,X,Y,col='white',font='bold 15px Cond'){
@@ -156,7 +187,7 @@ export function hud(canvas,camera,data){
     dot(dx/k,dy/k,5,team[myTeam])
     c.restore()
   }
-  if(owner!==me)marker(state.slice(8,11),'BALL',yellow,true)
+  if(owner!==me&&!state[4])marker(state.slice(8,11),'BALL',yellow,true)
   for(let i=0;i<weaponCount;i++){
     const b=weaponOffset(i)
     if(state[b+6]!==-1)continue
@@ -229,8 +260,18 @@ export function hud(canvas,camera,data){
   }
   // Keep the victim, points and clock warning on separate lines on short screens.
   const ko=latestKnockout(state,me),awardTop=Math.max(108,Math.round(h*.14))
-  if(ko>=0){
+  if(ko>=0&&!state[4]){
     const count=state[knockoutCount+ko]
+    const flash=1-(respawnTicks-state[respawn+ko])/95
+    if(flash>0){
+      c.save();c.translate(x,y);c.rotate(Math.PI/4)
+      c.globalAlpha=flash;c.fillStyle='#fff3ce'
+      for(let i=0;i<4;i++){
+        c.fillRect(17+(1-flash)*20,-1.5,5+12*flash,3)
+        c.rotate(Math.PI/2)
+      }
+      c.restore()
+    }
     if(count>1)text('COLLATERAL KILL   ×'+count,x,85,'#f6c6ff','italic 900 27px Race')
     else text('KNOCKOUT   /   '+names[ko],x,85,'#f6c6ff','bold 21px Cond')
   }
@@ -255,7 +296,7 @@ export function hud(canvas,camera,data){
   if(data.award){
     c.save()
     c.font='italic 900 '+Math.min(30,Math.round(w/28))+'px Race'
-    const width=Math.min(w-36,c.measureText(data.award).width+48),top=awardTop
+    const width=Math.min(w-36,c.measureText(data.award).width+48),top=state[4]?h-99:awardTop
     const ink=data.award.startsWith('ICING')?'#89e2ff':'#d0ff33'
     c.fillStyle='#091325f2';c.fillRect(x-width/2,top,width,46)
     c.fillStyle=ink;c.fillRect(x-width/2,top,5,46)
@@ -296,10 +337,11 @@ export function hud(canvas,camera,data){
       text('LV '+d.level+'   /   '+d.name.toUpperCase()+'   /   PLAY '+d.round,x,top+18,'#d0ff33','bold 19px Cond')
       text(d.stops+' STOP'+(d.stops===1?'':'S')+'    '+d.goals+' GOAL'+(d.goals===1?'':'S')+'    '+d.knockouts+' KO    '+d.streak+' STREAK',x,top+42,'#ecf2ff','500 '+(w<460?11:13)+'px Mono')
     }
+    if(d.result==='GOAL'&&data.rest<.2){c.restore();return}
     if(d.result){
       const win=shooting?d.result==='GOAL':d.result==='SAVE'||d.result==='INTERCEPTION'
       const color=win?'#d0ff33':d.result==='KNOCKOUT'?'#ed97ff':'#ff805b'
-      const y=h*.38
+      const y=d.result==='GOAL'?h*.73:h*.38
       c.fillStyle='#091325ed';c.fillRect(x-width/2,y-40,width,84)
       text(d.result,x,y-9,color,'italic 900 '+Math.min(36,w*.07)+'px Race')
       const next=d.promote?(d.next?'UP NEXT   /   '+d.next.toUpperCase():'ALL LEVELS CLEAR   /   KEEP GOING'):'NEXT PLAY    /    T TO RETRY'
@@ -317,9 +359,7 @@ export function hud(canvas,camera,data){
   }
   if(data.practice)return
   if(state[respawn+me]){
-    const age=(respawnTicks-state[respawn+me])/250
     c.fillStyle='#100624ad';c.fillRect(x-165,h*.69-24,330,86)
-    c.fillStyle='rgba(255,108,50,'+Math.max(0,1-age*4)+')';c.fillRect(0,0,w,h)
     text('SPAWN VIEW',x,h*.69,'#ff876d','italic 900 25px Race')
     text('BLUDGEON   /   '+names[state[killer+me]],x,h*.69+23,'#f5caff','bold 21px Cond')
     text('RESPAWN  '+(state[respawn+me]/250).toFixed(1)+'s',x,h*.69+45,'white','500 16px Mono')
@@ -353,9 +393,10 @@ export function hud(canvas,camera,data){
     text(n||'GO!',x,cy,n?'white':'#d0ff33','italic 900 68px Race')
     c.restore()
   }
-  if(state[4]){
-    text(state[6]?'ORANGE SCORES':'BLUE SCORES',x,h*.33,'white','italic 900 56px Race')
-    if(state[scorer]>=0)text(names[state[scorer]]+(state[assister]>=0?'   /   ASSIST  '+names[state[assister]]:''),x,h*.33+47,team[state[6]],'bold 23px Cond')
+  if(state[4]&&(data.goalAge<0||data.goalAge>.2)){
+    const line=Math.max(103,h*.21)
+    text(state[6]?'ORANGE SCORES':'BLUE SCORES',x,line,'white','italic 900 '+Math.min(52,w*.115)+'px Race')
+    if(state[scorer]>=0)text(names[state[scorer]]+(state[assister]>=0?'   /   ASSIST  '+names[state[assister]]:''),x,line+37,team[state[6]],'bold 23px Cond')
   }
   c.save();c.textAlign='left'
   c.fillStyle='#0b1221d9';c.fillRect(19,18,110,42)

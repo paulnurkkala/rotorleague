@@ -8,27 +8,30 @@ function noiseSource(){
 export function blast(rate){
   const samples=new Float32Array(Math.ceil(rate*.86)),noise=noiseSource()
   const pole=hz=>1-Math.exp(-tau*hz/rate)
-  const low=pole(180),mid=pole(630),high=pole(2300),dc=pole(36)
-  const delay=Math.round(.094*rate)
-  let echo=0,bass=0,rumble=0,body=0,air=0,sub=0
+  const low=pole(115),mid=pole(370),high=pole(1120),dc=pole(28)
+  const delay=Math.round(.081*rate)
+  let echo=0,bass=0,body=0,air=0,sub=0
   for(let i=0;i<samples.length;i++){
     const t=i/rate,n=noise()*Math.sqrt(rate/48000)
     air+=high*(n-air)
     body+=mid*(air-body)
     bass+=low*(body-bass)
-    rumble+=low*(bass-rumble)
-    sub+=dc*(rumble-sub)
-    // A single pressure wave drops from 193 Hz to 45 Hz. Its second
-    // harmonic keeps the thump audible on small speakers.
-    const phase=tau*(45*t+3.7*(1-Math.exp(-40*t)))
-    const kick=(Math.sin(phase)+.44*Math.sin(phase*2))*Math.exp(-10*t)
-    // Let the high end die almost immediately, then roll off the low roar.
-    const front=2.1*air*Math.exp(-50*t)+5.7*body*Math.exp(-7*t)
-    const tail=(rumble-sub)*16*(1-.7*Math.exp(-24*t))*Math.exp(-4.5*t)
-    // A muffled reflection off the arena gives the blast some depth.
-    if(i>=delay)echo+=mid*(.55*samples[i-delay]-echo)
-    const fade=Math.min(1,(samples.length-1-i)/(rate*.16))
-    samples[i]=.78*Math.tanh((.95*kick+front+tail+echo)*Math.min(1,t*650))*fade
+    sub+=dc*(bass-sub)
+    // A low kettledrum. The head relaxes after the strike and the
+    // higher modes die away first, leaving the low note ringing.
+    const phase=tau*(50*t+.42*(1-Math.exp(-37*t)))
+    const skin=Math.sin(phase)*Math.exp(-3.85*t)
+      +.77*Math.sin(1.51*phase)*Math.exp(-4.1*t)
+      +.59*Math.sin(2.018*phase)*Math.exp(-6.2*t)
+      +.46*Math.sin(2.47*phase)*Math.exp(-8*t)
+      +.33*Math.sin(3.08*phase)*Math.exp(-9*t)
+    const thump=Math.sin(tau*(33*t+1.27*(1-Math.exp(-49*t))))*Math.exp(-6*t)
+    const strike=air*2.2*Math.exp(-52*t)+body*3.1*Math.exp(-17*t)
+    const roar=(bass-sub)*8*Math.exp(-4.6*t)
+    // Keep the arena reflection low so it blends into the drum.
+    if(i>=delay)echo+=mid*(.32*samples[i-delay]-echo)
+    const fade=Math.min(1,(samples.length-1-i)/(rate*.2))
+    samples[i]=.78*Math.tanh((skin*.84+.8*thump+strike+roar+echo)*Math.min(1,t*390))*fade
   }
   return samples
 }

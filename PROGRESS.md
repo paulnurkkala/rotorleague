@@ -214,3 +214,8 @@ Todo suite project: https://todo.thob.io/#/p/rotor-league (slug `rotor-league`).
 
 - Removed the 15 ringing debris hits that sounded like broken glass. A single falling thump, filtered roar and muffled reflection fade out in 0.86 seconds. Kept the directional mix, goal horn, net and visuals unchanged.
 - 105 tests passed, including a new check on high-frequency energy in the tail at 44.1 and 48 kHz. Reviewed the rendered sound and verified both sides of a knockout and one horn per goal in Chrome. Published boom01 to idle dev and matched the live assets and room files. Stable unchanged. Next check the low end with the usual FPV audio setup.
+
+## 2026-12-23 00:09 EST — Kettledrum knockout sound
+
+- Retuned the demolition hit with a 33 Hz thump under a drum sound that settles at 50 Hz. Upper tones decay first. Kept the 0.86 second length, peak ceiling, positional mix, horn and net effect.
+- Compared three renders with the previous blast. Added a resonance check at 44.1 and 48 kHz. All 105 tests passed. Chrome confirmed the shooter and victim each hear the new hit. Activated drum01 on idle dev and verified the live files. Stable unchanged. Next check the balance over motors on the usual speakers.

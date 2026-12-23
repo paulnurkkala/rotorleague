@@ -18,6 +18,12 @@ test('the blast has a low rumble after the hit without high-frequency clatter',(
     }
     assert.ok(energy/tail.length>.01)
     assert.ok(highs<energy*.02)
+    // The drum's two strongest modes (about 50 and 75 Hz) line up
+    // again after 40 ms. A wash of noise alone won't sustain that pulse.
+    const lag=Math.round(rate*.04)
+    let repeat=0
+    for(let i=lag;i<tail.length;i++)repeat+=tail[i]*tail[i-lag]
+    assert.ok(repeat>energy*.4,'low drum resonance')
   }
 })
 test('knockout impact decays and the two horn calls leave headroom at common output rates',()=>{

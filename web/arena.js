@@ -242,3 +242,67 @@ function bakeRing(ring){
   for(const child of [...ring.children])if(child.isMesh)solidParts.add(child)
   bake(solidParts)
 }
+
+// Match the engine's north/east/up obstacle boxes exactly. All trim is paint
+// or shallow relief so gaps in the concrete can be flown at full speed.
+export function foundry(scene,blocks){
+  const site=group(scene),steel=solid(0x273342),rust=solid(0x9d5744)
+  const concrete=texture(512,512,(c,w,h)=>{
+    c.fillStyle='#877f7f';c.fillRect(0,0,w,h)
+    for(let y=0;y<512;y+=128)for(let x=0;x<512;x+=128){
+      c.fillStyle='rgba(32,31,39,'+Math.random()*.3+')'
+      c.fillRect(x,y,128,128)
+      c.strokeStyle='#34333d';c.lineWidth=1;c.strokeRect(x,y,128,128)
+      for(const a of [10,118])for(const b of [10,118]){
+        c.fillStyle='#36343d';c.fillRect(x+a,y+b,3,3)
+      }
+    }
+    for(let i=0;i<12000;i++){
+      c.fillStyle=i%2?'#15171f1e':'#ffeadd21'
+      c.fillRect(Math.random()*w,Math.random()*h,Math.random()*4,i%36?2:Math.random()*85)
+    }
+  })
+  concrete.wrapS=concrete.wrapT=T.RepeatWrapping
+  const stone=new T.MeshStandardMaterial({map:concrete,roughness:.95})
+  const signs=[blue,orange].map((color,i)=>new T.MeshBasicMaterial({map:texture(768,384,c=>{
+    c.fillStyle='#151c25';c.fillRect(0,0,768,384)
+    c.fillStyle='#'+color.toString(16).padStart(6,'0')
+    c.textAlign='center';c.font='italic 900 175px sans-serif'
+    c.fillText(i?'02':'01',384,225)
+    c.font='bold 43px monospace';c.fillStyle='#e7e3d8';c.fillText('F O U N D R Y',384,303)
+    for(const side of [-1,1])for(let j=0;j<2;j++){
+      const x=384+side*(244+55*j)
+      c.lineWidth=22;c.strokeStyle='#d0ff33';c.beginPath();c.moveTo(x,125)
+      c.lineTo(x+side*32,192);c.lineTo(x,259);c.stroke()
+    }
+  })}))
+  for(let k=0;k<blocks.length;k+=6){
+    const [north,x,y,depth,w,h]=blocks.subarray(k,k+6)
+    const z=-north,light=flat(north<0?blue:north>0?orange:0xd0ff33)
+    const meshBox=box(site,stone,x,y,z,2*w,2*h,2*depth)
+    const uv=meshBox.geometry.attributes.uv
+    for(let j=0;j<uv.count;j++)uv.setXY(j,uv.getX(j)*(j<8?depth:w)/4,uv.getY(j)*(j>=8&&j<16?depth:h)/4)
+    if(h<1){
+      box(site,steel,x,y-.34,z,2*w+.04,.32,2*depth+.04)
+      box(site,light,x,y+.36,z,2*w+.06,.12,2*depth+.06)
+      continue
+    }
+    for(const u of [-1,1])for(const v of [-1,1]){
+      box(site,rust,x+u*(w-.09),y,z+v*(depth-.09),.25,h*2,.25)
+      box(site,light,x+u*w,y,z+v*depth,.1,h*2,.1)
+    }
+    for(let dh=-h+3;dh<h;dh+=6)box(site,steel,x,y+dh,z,2*w+.06,.32,2*depth+.06)
+    if(w===8){
+      for(const dir of [-1,1]){
+        mesh(site,new T.PlaneGeometry(13,6.5),signs[+(north>0)],x,16,z+dir*(depth+.06)).rotation.y=dir<0?Math.PI:0
+        for(const level of [4,23])for(let j=-3;j<=3;j++){
+          box(site,steel,x+j*2,level,z+dir*(depth+.05),1.7,2.5,.1)
+          box(site,light,x+j*2,level-1.22,z+dir*(depth+.12),1.7,.08,.06)
+        }
+      }
+    }
+  }
+  bake(site)
+  site.visible=false
+  return site
+}

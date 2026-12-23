@@ -69,3 +69,10 @@ Todo suite project: https://todo.thob.io/#/p/rotor-league (slug `rotor-league`).
 - ABI v7 requires refreshing all players. 55/55 tests, all four Chrome smoke scripts and short bot benchmark passed. Chrome fixtures also checked custom goalie tilt and toggle, address navigation with a mocked destination, feedback persistence and blocked direct report downloads. Local only, no physical controller, second computer or remote server verification.
 - Six simulated human pilots on M5 used about 9% of one core and 7.6 Mbps of snapshot payload over 12 live seconds. Network, storage and TLS excluded.
 - Next, playtest balance and WAN latency. Public hosting remains a proposal. Guest solo, authenticated online matches, analytics for both and separate dev/stable deployments with explicit approval for stable. Keep private LAN adapter selection unchanged.
+
+## 2026-12-22 21:29 EST — Dev playtest, Foundry, icing and camera controls
+
+- Deployed rldev.thob.io only on the new Chicago host. Nginx terminates HTTPS and proxies the loopback rldev systemd service on 5401. Node 24 under /opt/rotor-node, runtime /opt/rldev/current, SQLite and feedback under /var/lib/rldev. Stable remains undeployed. Benchmark with six pilots sustained 250 Hz over 12 simulated seconds using about 33% of one core, excluding network and persistence.
+- Individual 14-day invites, cookie sign-in, single shared room, sampled guest and signed-in playtest stats, host feedback. No secrets in git. Email authentication, long-term analysis and stable release still pending.
+- Added mirrored Foundry Bando, captain selection, icing (+10 once, no goal or reset), stronger notices, 50–130° FOV slider and shortcuts, ? guide.
+- 65 tests and four Chrome smokes passed. Two Chrome sessions on this Mac verified the live dev site, invites, map sync, flight and returning sign-in. Browser fixture verified icing. No physical-controller or separate-machine tests. Next add shared multiplayer replays.

@@ -1,5 +1,7 @@
 // Float offsets for the match snapshot shared with core/arena.h.
-export const worldSize=326, respawn=216, killer=222, corner=228, knockoutCount=233
+export const worldSize=330, respawn=216, killer=222, corner=228, knockoutCount=233
+export const mapId=329
+export const iceTick=326,icePilot=327,iced=328
 export const countdown=290,overtime=291
 export const lane=281,kickoffAge=287,scorer=288,assister=289
 export const names=['YOU','NOVA','GHOST','VIPER','BLAZE','ECHO']

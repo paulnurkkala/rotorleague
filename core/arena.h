@@ -1,5 +1,5 @@
 #pragma once
-// ABI v7. Metres, seconds, north/east/up. One world per instance.
+// ABI v8. Metres, seconds, north/east/up. One world per instance.
 #ifdef _WIN32
 #define RL extern "C" __declspec(dllexport)
 #else
@@ -40,6 +40,8 @@ struct Match {
   Bludgeon midfield; // sixth station, the first five retain their v6 offsets
   Vec starts[6];
   float goalies[2];
+  float iceTick,icePilot,iced;
+  float mapId; // 0 Summit, 1 Foundry
 };
 struct Shot { Vec path[30], crossing; float reaches, scores; };
 RL Shot* arena_shot(int slot);
@@ -49,6 +51,9 @@ RL Match* arena_reset(unsigned externalMask);
 RL Match* arena_reset_seeded(unsigned externalMask,unsigned seed);
 RL Match* arena_reset_teams(unsigned externalMask,unsigned seed,int pilotsPerTeam);
 RL Match* arena_test_flight();
+RL void arena_set_map(int id);
+RL const float* arena_obstacles();
+RL int arena_obstacle_count();
 RL void arena_set_bot_aim(int level); // after reset: 0 relaxed, 1 standard, 2 sharp
 RL void arena_set_external(int slot,int enabled); // transfer a live seat between bot and pilot
 RL void arena_step();

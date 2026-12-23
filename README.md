@@ -14,6 +14,18 @@ For a trusted local network only. The host uses HTTP and WebSockets on loopback 
 
 **Graphics** remembers the chosen preset. Auto adjusts rendering resolution during play. High prioritizes detail, and Fast reduces the 3D pixel count and HUD shadows. All three use the same flight and collision calculations.
 
+## Choose an arena
+
+Select **Summit Arena** for an open pitch or **Foundry Bando** for mirrored concrete towers and fly-through structures. The home choice applies to solo, Test Flight and a newly hosted lobby. The captain can switch the shared map before kickoff. Both goal approaches have a central tower in Foundry. Cut around the illuminated edges or climb over the roof. Midfield decks have openings at goal height. Shots and bludgeons bank off the concrete.
+
+## Private online playtest
+
+Use the dev URL for solo Test Flight and solo matches. The first signed-in pilot in the shared online lobby becomes captain. Give each pilot a separate invite link, keeping the fragment private. Opening it pre-fills a personal code. Joining sets a host-only session cookie. Signing in again replaces that pilot’s saved session. Links and sessions expire within 14 days of issuance. Refresh open tabs after each rollout.
+
+Run the Node 24 service with `--playtest` and a private `ROTOR_DB` path behind the rldev HTTPS proxy. Use `node scripts/playtest.mjs 6` with the same database as the service to issue six invitations. Keep codes out of logs and version control. Use the returned code as the URL fragment `#invite=CODE`. The normal LAN and solo commands do not enable this service.
+
+Dev collects client-reported start, periodic and end snapshots with a random run ID, mode, tick, score and seat stats. Guest sessions lack a pilot ID. These samples are for playtest analysis only. They can include inherited bot stats. Keep feedback storage separate.
+
 ## Run locally
 
 Use Node 22+ with npm, Git, Python with pip, and a desktop browser with WebGL 2. Tested on Windows with Node 24, Python 3.11 and Edge.
@@ -56,6 +68,8 @@ While another pilot charges, a dashed gold or violet line shows their aim. A blu
 | Left Shift / Left Ctrl | Climb / descend |
 | Space | Hold and release to throw |
 | ↑ / ↓ | Raise or lower camera tilt in flight by one degree, saved automatically |
+| ← / → | Narrow or widen vertical FOV (50–130°, default 87°), also available in Test Flight tuning |
+| ? | Toggle hotkeys while flying |
 | Hold Tab | Show live pilot standings |
 | R | Return to starting position and drop possession |
 | Esc | Pause or resume |
@@ -110,6 +124,10 @@ Each 9 m goal sits in a 27 m diameter crease. The first pilot from either side i
 
 Read **Changelog** on the home screen. Use **Feedback** there or after pressing Esc during a match or Test Flight. The host can run `npm run feedback` to read reports newest first. Each report stays on the computer serving the game in ignored `feedback/reports.jsonl`. No guest download endpoint is provided. A locally hosted solo game writes to its own host.
 
+## Icing
+
+Release gold from your own half and a shot through the opposing ring earns 10 pilot points, once, with no team goal or restart. The ball stays live through the ring. A blue prediction warns about icing. A release exactly at midfield counts normally. A catch and new release establish a new shot origin.
+
 ## Pilot points
 
 Hold Tab during play or pause to see all active pilots. Points carry across kickoffs. Team goals decide the match.
@@ -130,7 +148,7 @@ Shot accuracy is the fraction of attempts predicted to score within three second
 
 1. Call `arena_reset_teams(mask, seed, pilotsPerTeam)` with 2 or 3 pilots per side and a fresh seed for each match. Doubles keeps the same snapshot layout and marks inactive slots 2 and 5 with a respawn value of -1. The `arena_reset_seeded(mask, seed)` API defaults to triples. The original `arena_reset(mask)` selects seed 1. Each set bit chooses an externally flown pilot, with slots 0–2 blue and 3–5 orange. The worker uses mask 1. Mask 0 runs six bots. After reset, call `arena_set_bot_aim(level)` for Relaxed (0), Standard (1, default) or Sharp (2). Reuse the seed, level and inputs to replay.
 2. At 250 Hz, take the last corrected position, velocity and load for each external pilot. Skip flight during the countdown, restart, stun, bump and respawn timers. Otherwise run the flight adapter for 4 ms. Write the resulting position, velocity, unit optical axis and throw switch into the slot. Supply the body nose in `facing` and camera up with `arena_set_up`. Use `arena_shot` to predict a gold release. Positions use north/east/up, metres and seconds.
-3. Call `arena_step()` exactly once. Read the corrected snapshot before advancing the next interval. ABI v7 has 326 floats. The first 292 retain the v6 layout, followed by the sixth bludgeon, six spawn positions and two goalie slots. The first 233 retain the v4 layout. The remaining fields track knockouts per shot, pilot stats, starting lanes, kickoff age and goal credit. See [the JS offsets](web/match.js). Use `arena_aim` for the unobstructed sight line up to the first arena surface. Reset aircraft orientation at kickoff or respawn. Render snapshots independently.
+3. Call `arena_step()` exactly once. Read the corrected snapshot before advancing the next interval. ABI v8 has 330 floats. The first 326 retain the v7 layout. Three icing fields and the arena ID follow. Call `arena_set_map(1)` after reset and before play to select Foundry. Read the box list via `arena_obstacles()` and `arena_obstacle_count()`. Each block contains center and half-extents as two three-component vectors. The first 233 retain the v4 layout. The remaining fields track knockouts per shot, pilot stats, starting lanes, kickoff age and goal credit. See [the JS offsets](web/match.js). Use `arena_aim` for the unobstructed sight line up to the first arena surface. Reset aircraft orientation at kickoff or respawn. Render snapshots independently.
 4. In LAN play [the Node server](scripts/room.mjs) owns one arena and one Betaflight flight instance per human. The server accepts bounded controls, steps at 250 Hz and broadcasts a shared binary snapshot roughly every 12 ms. [The wire layout](web/snapshot.js) extends the unmodified world with sights, the gold projection, aircraft quaternions, camera tilt and RPM. The browser renders its assigned slot. No client prediction or internet latency compensation is implemented. The `arena_set_external` export switches a seat between a bot and a human during a match.
 
 The browser host runs [FPVsim's Pro Spec profile](https://github.com/protocol113/FPVsim/blob/913b5eebfc1a7bdfc7b37396b7067ea1f25b98e2/sim/src/physics/aircraft-components.ts) and Betaflight SITL in a worker at 8 kHz, 32 steps per match tick. A virtual 500 Hz receiver feeds the firmware. The 13k target applies to average RPM. A collective motor voltage limit backs up the firmware and leaves individual motors headroom for corrections. The simulator tune in web/flight.js is specific to this model. The 1.2 kg 7-inch 6S build follows [MultiGP's class specifications](https://www.multigp.com/class-specifications/) and the [IO26 Pro Spec 13K format](https://www.multigp.com/io26/race-formats/). The aircraft is an engineering baseline. The shipped SITL firmware has not been verified as the event KAACK build.

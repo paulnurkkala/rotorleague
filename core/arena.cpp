@@ -11,7 +11,7 @@ constexpr int duration=300*250;
 Match game;
 unsigned external;
 int teamSize=3;
-bool practice, goldAtFloor;
+bool practice, goldAtFloor, icingCredited;
 int immune, thrower, lock, lastCarrier;
 int receiver, passTicks;
 int cooldown[6], passTeam;
@@ -161,6 +161,8 @@ void kickoff(){
   plannedCharge=0;
   onTarget=false;
   game.scorer=game.assister=-1;
+  game.iced=game.iceTick=0;
+  game.icePilot=-1;
   immune=lock=0;
   game.kickoffAge=0;
   game.countdown=750;
@@ -191,7 +193,7 @@ void dropWeapon(int i){
   game.pilots[i].charge=0;
 }
 void save(int i){
-  if(!onTarget||shooter<0||i/3==shooter/3)return;
+  if(game.iced||!onTarget||shooter<0||i/3==shooter/3)return;
   game.stats[i].saves++;
   game.stats[i].points+=savePoints;
   onTarget=false;
@@ -200,6 +202,7 @@ void take(int i,Vec incoming){
   save(i);
   assistant=game.owner<0&&shooter>=0&&shooter!=i&&shooter/3==i/3?shooter:-1;
   shooter=-1;
+  game.iced=0;
   onTarget=false;
   dropWeapon(i);
   // A completed pass unlocks a direct shot until the opposition recovers.
@@ -226,6 +229,47 @@ void wall(float& x,float& v,float lo,float hi,float bounce){
   if(x<lo){x=lo;v=maxf(v,-bounce*v);}
   if(x>hi){x=hi;v=minf(v,-bounce*v);}
 }
+// Foundry: one set of solids for the renderer, flights, impacts and forecasts.
+// Each box is center and half-extents, in metres. Reflect across both axes.
+struct Block{Vec center,half;};
+constexpr Block quarter[]={
+  {{10,15,14},{2,1,14}}, {{10,25,14},{2,1,14}},
+  {{10,20,9},{4,7,.65f}}, {{10,20,20},{4,7,.65f}},
+  {{10,20,28},{4,7,.65f}}, {{0,10,6},{2,1.5f,6}}
+};
+constexpr int perSide=sizeof(quarter)/sizeof(Block);
+constexpr int nBlocks=2+4*perSide-2;
+Block blocks[nBlocks];
+void buildFoundry(){
+  int k=0;
+  for(float x=-1;x<=1;x+=2){
+    blocks[k++]={{x*33,0,13},{2,8,13}};
+    for(float y=-1;y<=1;y+=2)for(Block b:quarter){
+      if(!b.center.x&&x<0)continue;
+      b.center.x*=x;b.center.y*=y;
+      blocks[k++]=b;
+    }
+  }
+}
+void collideBlock(Vec& p,Vec& v,float r,float bounce,const Block& b){
+  Vec d=p-b.center,h=b.half;
+  float x=h.x-__builtin_fabsf(d.x),y=h.y-__builtin_fabsf(d.y),z=h.z-__builtin_fabsf(d.z);
+  if(x<=-r||y<=-r||z<=-r)return;
+  Vec offset=d-Vec{clamp(d.x,-h.x,h.x),clamp(d.y,-h.y,h.y),clamp(d.z,-h.z,h.z)};
+  float distance=length(offset);
+  if(distance>=r)return;
+  Vec n;
+  if(distance>.00001f)n=offset*(1/distance);
+  else{
+    // A carried ball can be released partly inside a slab. Use the nearest face.
+    distance=-minf(x,minf(y,z));
+    if(x<=y&&x<=z)n={d.x<0?-1.f:1.f,0,0};
+    else if(y<=z)n={0,d.y<0?-1.f:1.f,0};
+    else n={0,0,d.z<0?-1.f:1.f};
+  }
+  p=p+n*(r-distance);
+  v=v-n*((1+bounce)*minf(0,dot(v,n)));
+}
 void bounds(Vec& p,Vec& v,float r,float bounce,float vertical=.88f){
   const float a=game.length*.5f,b=game.width*.5f;
   wall(p.x,v.x,-a+r,a-r,bounce);
@@ -245,6 +289,7 @@ void bounds(Vec& p,Vec& v,float r,float bounce,float vertical=.88f){
     }
   }
   wall(p.z,v.z,r,game.height-r,bounce*vertical);
+  if(game.mapId)for(const Block& b:blocks)collideBlock(p,v,r,bounce,b);
   for(float side=-1;side<=1;side+=2){
     if(p.x*side<game.goalX-6)continue;
     Vec c={side*game.goalX,0,game.goalZ};
@@ -317,6 +362,8 @@ Shot predict(Vec pos,Vec v,Vec rotation,float side){
 enum Intent { Redirect, ManualThrow, GoalShot, Pass };
 void strike(int i,Intent intent=Redirect){
   shooter=i;
+  game.iced=game.ball.x*sign(i)<0;
+  icingCredited=false;
   Shot path=predict(game.ball,game.velocity,spin,sign(i));
   onTarget=path.scores;
   // Intent is known for bot shots, including those stopped by the rim.
@@ -332,16 +379,28 @@ void strike(int i,Intent intent=Redirect){
   if(onTarget||attempt)game.stats[i].shots++;
   if(onTarget){
     game.stats[i].onTarget++;
-    game.stats[i].points+=targetPoints;
+    if(!game.iced)game.stats[i].points+=targetPoints;
   }
 }
 void deflection(int i){
-  if(shooter<0)return;
+  if(shooter<0||game.iced)return;
   if(onTarget&&predict(game.ball,game.velocity,spin,sign(shooter)).scores)return;
   if(i>=0)save(i);
   onTarget=false;
 }
 void score(int team){
+  // A long shot is still live behind the ring. A rebound cannot earn
+  // repeated bonuses until another shot or redirect establishes a new origin.
+  if(game.iced&&shooter>=0&&shooter/3==team){
+    if(!icingCredited){
+      game.stats[shooter].points+=targetPoints;
+      game.iceTick=game.tick;
+      game.icePilot=shooter;
+      icingCredited=true;
+    }
+    onTarget=false;
+    return;
+  }
   if(practice){game.ball={0,0,game.goalZ};game.velocity=spin={};return;}
   if(team==0)game.blue++;else game.orange++;
   if(shooter>=0&&shooter/3==team){
@@ -721,7 +780,8 @@ void ai(int i,int chaser,int mark){
         target.z+=4;
       }
     }
-    bool shoot=dist<plan.range&&p.pos.z>game.goalZ-9&&(!wantsPass||p.caught>.9f);
+    // Round the blocking tower before committing to a shot.
+    bool shoot=(!game.mapId||p.pos.x*side>35.8f||p.pos.z>30)&&dist<plan.range&&p.pos.z>game.goalZ-9&&(!wantsPass||p.caught>.9f);
     if(!plannedCharge&&((shoot&&(!blocked||p.caught>2))||receiver>=0)){
       plannedCharge=clamp((dist-4)/30,.34f,.9f);
       acquire(i);
@@ -836,6 +896,29 @@ void ai(int i,int chaser,int mark){
       p.aim=unit(target-p.pos);
     }
   }
+  if(game.mapId){
+    // Steer toward the nearer shoulder before crossing a tower or scaffold.
+    // Keep the detour until the tail clears, avoiding oscillation on the face.
+    for(float sx=-1;sx<=1;sx+=2){
+      float from=p.pos.x*sx,to=target.x*sx;
+      bool outward=to>from;
+      if((outward?from<36&&to>31:from>30&&to<35)&&minf(p.pos.z,target.z)<27){
+        float route=__builtin_fabsf(p.pos.y)>2?(p.pos.y<0?-1.f:1.f):plan.wing;
+        if(__builtin_fabsf(p.pos.y)<10||route*target.y<10){
+          target.y=route*13;
+          if(route*p.pos.y<9)target.x=sx*(outward?28.f:38.f);
+          follow={};
+          break;
+        }
+      }
+      if((outward?from<14&&to>6:from>6&&to<14)&&__builtin_fabsf(p.pos.y)>12&&p.pos.z<29){
+        target.y=p.pos.y<0?-10.f:10.f;
+        if(__builtin_fabsf(p.pos.y)>13)target.x=sx*(outward?4.f:16.f);
+        follow={};
+        break;
+      }
+    }
+  }
   // Limit turns so a bot cannot instantly catch a shot from behind.
   Vec nose=game.facing[i];
   Vec tangent=p.aim-nose*dot(nose,p.aim);
@@ -887,6 +970,12 @@ RL Match* arena_reset_teams(unsigned mask,unsigned seed,int pilotsPerTeam){
   game.remaining=300;
   kickoff();
   return &game;
+}
+RL const float* arena_obstacles(){buildFoundry();return &blocks[0].center.x;}
+RL int arena_obstacle_count(){return nBlocks;}
+RL void arena_set_map(int id){
+  game.mapId=id==1;
+  if(game.mapId)buildFoundry();
 }
 RL Match* arena_test_flight(){
   arena_reset(1);

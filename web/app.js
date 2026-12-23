@@ -1,11 +1,11 @@
 import * as T from 'three'
-import {multiplayer} from './lan.js'
+import {multiplayer,online} from './lan.js'
 import {tuner} from './tuner.js'
-import {arena} from './arena.js'
+import {arena,foundry} from './arena.js'
 import {racer,rival,orb,glow,blue,orange,bludgeon,explosion} from './models.js'
-import {spawnOffset,isGoalie,weaponCount,weaponOffset,respawn,respawnTicks,heldWeapon,names,pilotStats,statsOffset} from './match.js'
+import {icePilot,iceTick,mapId,spawnOffset,isGoalie,weaponCount,weaponOffset,respawn,respawnTicks,heldWeapon,names,pilotStats,statsOffset} from './match.js'
 import {shotSound} from './shot-fx.js'
-import {configure,sticks,key,clearKeys,refreshMeters,pilot,adjustTilt} from './controls.js'
+import {getFov,setFov,configure,sticks,key,clearKeys,refreshMeters,pilot,adjustTilt} from './controls.js'
 import {hud} from './hud.js'
 import {replayControls} from './replay-controls.js'
 import {goalEffects,replayCamera} from './replay-view.js'
@@ -13,6 +13,13 @@ import {matchSound} from './match-sound.js'
 
 const $=s=>document.getElementById(s)
 const botAim=$('botAim')
+const map=$('map')
+if(localStorage.getItem('rotor-map')==='1')map.value='1'
+map.onchange=()=>{
+  localStorage.setItem('rotor-map',map.value)
+  if(ready)init()
+}
+let buildings
 const teamSize=$('teamSize')
 if(localStorage.getItem('rotor-team-size')==='2')teamSize.value='2'
 teamSize.onchange=()=>{
@@ -61,6 +68,7 @@ const lan=multiplayer({
   quit:restoreMenu
 })
 function restoreMenu(){
+  record('end')
   mode='menu'
   $('pause').close()
   $('home').hidden=false
@@ -73,7 +81,7 @@ function restoreMenu(){
   restartAt=0
   award=null
 }
-let tiltUntil=0
+let tiltUntil=0,fovUntil=0
 let award=null,boardUpdate=0
 let rematch=false,restartAt=0
 const replays=replayControls({
@@ -107,7 +115,7 @@ function standings(element){
   })
   element.innerHTML=`<table class="standings">
     <caption>Shot % shows accuracy. Save % shows how many of the other team's shots on target you stopped.<br>
-    Goal +100 · Save +80 · Knockout +40 · Assist +25 · On target +10</caption>
+    Goal +100 · Save +80 · Knockout +40 · Assist +25 · On target or icing +10</caption>
     <thead><tr><th>Pilot</th><th>Pts</th><th>Goals</th><th>Assists</th><th>On target</th><th>Saves</th><th>KOs</th></tr></thead>
     <tbody>${rows.join('')}</tbody></table>`
   element.querySelectorAll('tbody tr').forEach(row=>row.cells[0].textContent=names[row.dataset.slot])
@@ -145,8 +153,9 @@ function init(){
   $('notice').textContent='Initializing flight controller…'
   $('testFlight').disabled=$('lan').disabled=$('start').disabled=true
   $('controls').disabled=true
-  teamSize.disabled=true
-  send('init',{input:sticks()||{tilt:pilot.tilt*Math.PI/180},rates:pilot.rates,tuning:pilot.tuning,teamSize:Number(teamSize.value)})
+  $('homeMap').textContent=map.selectedOptions[0].text.toUpperCase()
+  map.disabled=teamSize.disabled=true
+  send('init',{input:sticks()||{tilt:pilot.tilt*Math.PI/180},rates:pilot.rates,tuning:pilot.tuning,mapId:Number(map.value),teamSize:Number(teamSize.value)})
 }
 function failure(msg){
   $('notice').textContent='Flight controller unavailable. '+msg
@@ -158,9 +167,10 @@ worker.onmessage=({data})=>{
   if(data.error)return failure(data.error)
   if(data.dimensions){
     cage=arena(scene,data.dimensions)
+    buildings=foundry(scene,data.blocks)
     init()
   }else if(data.ready){
-    $('testFlight').disabled=teamSize.disabled=false
+    $('testFlight').disabled=map.disabled=teamSize.disabled=false
     ready=true;$('lan').disabled=$('start').disabled=false;$('controls').disabled=false
     $('notice').textContent=''
     if(rematch){rematch=false;play()}
@@ -170,15 +180,20 @@ worker.onmessage=({data})=>{
   }
 }
 function receive(data){
+    if(mode==='play'&&frame&&data.world[iceTick]>0&&data.world[iceTick]!==frame.world[iceTick]){
+      const who=data.world[icePilot]
+      award={text:who===(data.me??0)?'ICING  +10  ·  NO GOAL':'ICING  ·  '+names[who]+'  ·  PLAY ON',until:performance.now()+2400}
+      if(sound)tone(320,.25)
+    }
     if(mode==='play'&&frame&&data.practice&&frame.practice&&sound)shots.update(data.world,frame.world,camera,0)
     if(mode==='play'&&frame&&!data.practice){
       const me=data.me??0
       const s=data.world,prev=frame.world,k=statsOffset(me)
       const earned=s[k]-prev[k]
-      if(earned>0){
+      if(earned>0&&s[iceTick]===prev[iceTick]){
         const event=s[k+1]>prev[k+1]?'GOAL':s[k+4]>prev[k+4]?'SAVE':s[k+6]>prev[k+6]?'ASSIST':
           s[k+5]>prev[k+5]?'KNOCKOUT':'ON TARGET'
-        award={text:event+'  +'+earned,until:performance.now()+1450}
+        award={text:event+'  +'+earned,until:performance.now()+2200}
       }
       if(sound)shots.update(s,prev,camera,me)
       if(sound)stadium.update(s,prev,me)
@@ -216,9 +231,27 @@ function play(){
   begin(input)
   send('play',{input,practice,botAim:Number(botAim.value)})
 }
+let session
+function record(kind){
+  if(!session)return
+  const s=frame?.world,k=statsOffset(frame?.me??0)
+  const data={...session,kind,tick:s?.[0]??0,blue:s?.[1]??0,orange:s?.[2]??0,
+    stats:s?Array.from(s.slice(k,k+7)):Array(7).fill(0)}
+  fetch('/events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),keepalive:true}).catch(()=>{})
+  if(kind==='end')session=null
+}
+if(online){
+  setInterval(()=>{if(mode==='play'&&!document.hidden)record('sample')},15000)
+  window.addEventListener('pagehide',()=>record('end'))
+}
 function begin(input){
+  if(online&&!session){
+    session={run:crypto.randomUUID(),mode:lan.playing?'online':practice?'practice':'solo'}
+    record('start')
+  }
   enableAudio()
   restartAt=0
+  hotkeys.close()
   $('pause').close();$('home').hidden=true;$('hud').hidden=false
   mode='play'
   wasRecover=!!input.recover
@@ -229,6 +262,8 @@ function begin(input){
 }
 function pause(ended=false){
   if(mode!=='play')return
+  hotkeys.close()
+  if(ended)record('end')
   mode=ended?'end':'pause';send('pause')
   $('board').hidden=true
   if(practice){
@@ -254,6 +289,7 @@ function pause(ended=false){
   clearKeys()
 }
 function home(){
+  record('end')
   if(lan.active){lan.close();return}
   practice=false
   $('pause').close();$('home').hidden=false;$('hud').hidden=true
@@ -285,7 +321,7 @@ configure(init)
 $('changes').onclick=()=>{$('history').showModal();$('history').scrollTop=0}
 let reportContext
 for(const button of document.querySelectorAll('.report'))button.onclick=()=>{
-  const modeName=mode==='menu'?'Menu':practice?'Practice':lan.playing?'LAN':'Solo'
+  const modeName=mode==='menu'?'Menu':practice?'Practice':lan.playing?(online?'Online':'LAN'):'Solo'
   reportContext={mode:modeName,tick:modeName==='Menu'?0:frame?.world[0]??0}
   $('sent').textContent=''
   $('feedback').showModal()
@@ -327,8 +363,24 @@ function poll(){
     send('input',{input});lastInput=serial;lastSent=now
   }
 }
+const hotkeys=$('hotkeys')
+$('showKeys').onclick=()=>hotkeys.showModal()
 window.addEventListener('keydown',e=>{
   if($('feedback').open)return
+  if(e.key==='?'&&!e.target.matches('input,textarea,[contenteditable]')){
+    e.preventDefault()
+    if(!e.repeat){
+      if(hotkeys.open)hotkeys.close()
+      else if(mode==='play'||mode==='replay')hotkeys.show()
+      else hotkeys.showModal()
+    }
+    return
+  }
+  if(hotkeys.open&&e.code==='Escape'){
+    e.preventDefault()
+    hotkeys.close()
+    return
+  }
   if(mode==='replay'){
     if(['KeyC','KeyP','Space','Enter','Escape'].includes(e.code)){
       e.preventDefault()
@@ -341,6 +393,11 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Tab'){
     if(practice)return
     $('board').hidden=false
+    return
+  }
+  if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
+    setFov(getFov()+(e.code==='ArrowRight'?1:-1))
+    fovUntil=performance.now()+1500
     return
   }
   if(e.code==='ArrowUp'||e.code==='ArrowDown'){
@@ -422,9 +479,10 @@ function renderFlight(replay=null){
       camera.position.set(s[k+1],s[k+2],-s[k])
       camera.rotation.set(data.tilt,me<3?0:Math.PI,0,'YXZ')
     }
-    camera.fov=87
+    camera.fov=getFov()
   }else replayCamera(camera,s,replay.clip,replay.time,replay.view)
   camera.updateProjectionMatrix()
+  buildings.visible=s[mapId]===1
   cage.material.opacity=.13
   for(let i=0;i<6;i++){
     const k=20+i*14,g=aircraft[i]
@@ -461,6 +519,7 @@ function renderFlight(replay=null){
   frame.radio=pilot.radio
   frame.goalieHint=performance.now()<goalieNotice?(pilot.autoTilt?pilot.goalTilt+'°':'OFF'):null
   frame.showTilt=performance.now()<tiltUntil
+  frame.showFov=performance.now()<fovUntil
   frame.award=award&&performance.now()<award.until?award.text:null
   if(!$('board').hidden&&performance.now()>boardUpdate){
     standings($('board'))
@@ -478,6 +537,7 @@ function renderHome(t){
   camera.lookAt(3,14,-22)
   camera.rotation.z=-.075
   camera.updateProjectionMatrix()
+  buildings.visible=map.value==='1'
   cage.material.opacity=.044
   renderer.render(scene,camera)
   renderer.clearDepth()

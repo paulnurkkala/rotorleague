@@ -30,7 +30,7 @@
 <section id="hero">
 <div class="kicker"><span></span> FPV DRONE SPORT </div>
 <h1>ROTOR<br><em>LEAGUE</em></h1>
-<div class="match"><select id="teamSize" aria-label="Team size"><option value="2">2v2</option><option value="3" selected>3v3</option></select><span>•</span> 5 min <span>•</span>
+<div class="match"><select id="teamSize" aria-label="Team size"><option value="2">2v2</option><option value="3" selected>3v3</option></select><span>•</span><select id="map" aria-label="Arena"><option value="0">Summit Arena</option><option value="1">Foundry Bando</option></select><span>•</span>
 <label>Bot aim <select id="botAim" title="Aim and reaction time for both teams">
   <option value="0">Relaxed</option><option value="1" selected>Standard</option><option value="2">Sharp</option>
 </select></label></div>
@@ -38,14 +38,42 @@
 <button class="secondary" id="start" disabled>Solo match</button>
 <button class="secondary" id="testFlight" disabled>Test flight</button>
 <button class="secondary" id="controls"><svg viewBox="0 0 24 24"><path d="M3 8h4m5 0h9M3 16h10m5 0h3"/><circle cx="9.5" cy="8" r="2.5"/><circle cx="15.5" cy="16" r="2.5"/></svg>Controls</button></div>
+<small id="testNote" hidden>DEV · Playtime, score and gameplay stats are recorded, including guest solo.</small>
 <p id="notice">Initializing flight controller…</p>
 </section>
-<footer><button class="link" id="changes">Changelog</button><button class="link report">Feedback</button><div class="row"><svg viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0q0 5-7 12-7-7-7-12Z"/><circle cx="12" cy="10" r="2.3"/></svg> SUMMIT ARENA</div>
+<footer><button class="link" id="showKeys">? Hotkeys</button><button class="link" id="changes">Changelog</button><button class="link report">Feedback</button><div class="row"><svg viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0q0 5-7 12-7-7-7-12Z"/><circle cx="12" cy="10" r="2.3"/></svg> <span id="homeMap">SUMMIT ARENA</span></div>
 <div class="row spec"><i></i>7″ PRO SPEC <i></i>6S <i></i>13K RPM</div></footer>
 </main>
+<dialog id="hotkeys" aria-label="Hotkeys">
+<form method="dialog"><button class="close icon" aria-label="Close hotkeys">×</button></form>
+<div class="kicker">PILOT GUIDE &nbsp; / &nbsp; ? TO TOGGLE</div>
+<h2>Hot<em>keys</em></h2>
+<dl>
+<dt>Pitch / roll</dt><dd>W S / A D</dd>
+<dt>Yaw</dt><dd>Q E</dd>
+<dt>Climb / descend</dt><dd>Shift / Ctrl</dd>
+<dt>Charge and release</dt><dd>Hold Space</dd>
+<dt>Recover</dt><dd>R</dd>
+<dt>Camera tilt</dt><dd>↑ ↓</dd>
+<dt>Field of view</dt><dd>← narrower / → wider</dd>
+<dt>Toggle goalie tilt</dt><dd>G in crease</dd>
+<dt>Standings</dt><dd>Hold Tab</dd>
+<dt>Menu / Test Flight tuning</dt><dd>Esc</dd>
+<dt>Replay camera / pause</dt><dd>C / P</dd>
+<dt>Skip replay</dt><dd>Space</dd>
+</dl>
+<p>Flight continues while this guide is open.</p>
+</dialog>
 <dialog id="history" aria-label="Changelog">
 <form method="dialog"><button class="close icon" aria-label="Close">×</button></form>
 <h2>Change<em>log</em></h2>
+<h3>Dec 22 · Camera and shortcuts</h3>
+<p>Use ← and → in flight to change field of view or set it in Test Flight’s flight controller. Press ? for hotkeys.</p>
+<h3>Dec 22 · Icing</h3>
+<p>Release gold at midfield or beyond to score. A shot from your own half through the opposing ring earns 10 pilot points. No goal, no reset. Play on!</p>
+<h3 id="devChanges" hidden>Online playtest · Personal invites and a shared lobby</h3>
+<h3>Dec 22 · Foundry Bando</h3>
+<p>Fly the open concrete floors at midfield and round the twin towers to score. Select Foundry Bando at home or as captain in the lobby.</p>
 <h3>Dec 22 · Creases and kickoffs</h3>
 <p>First into either shield becomes goalie. Double size and catching range, faster acceleration. Press G to toggle goalie tilt or set the angle in Controls.</p>
 <p>Gold rebounds for the first three seconds after GO. Empty drones fly 20% faster horizontally. Watch your spawn point after a knockout.</p>
@@ -72,7 +100,7 @@
 </dialog>
 <dialog id="lobby" aria-labelledby="lobbyTitle">
   <button id="leaveRoom" class="close icon" aria-label="Leave lobby">×</button>
-  <div class="kicker"><span></span> SUMMIT ARENA &nbsp; / &nbsp; <b id="format">3V3</b></div>
+  <div class="kicker"><span></span> <b id="mapName">SUMMIT ARENA</b> &nbsp; / &nbsp; <b id="format">3V3</b></div>
   <h2 id="lobbyTitle">LAN <em>lobby</em></h2>
   <section id="inputCheck">
     <div class="row"><strong id="localInput"></strong><button class="link" id="inputSetup">Controls</button></div>
@@ -87,10 +115,16 @@
     <p>Opens the host’s game in this tab. Check controls again at the new address.</p>
   </details>
   <form id="joinForm">
+    <div id="signIn" hidden>
+      <label for="inviteCode">Personal invite code</label>
+      <input id="inviteCode" type="password" autocomplete="off" maxlength="40" placeholder="Paste your code">
+    </div>
+    <button type="button" class="link" id="changeInvite" hidden>Use a different invite</button>
     <label for="callsign">Pilot name</label>
     <div class="join-row"><input id="callsign" maxlength="16" placeholder="Enter your name" required autocomplete="off"><button class="primary" id="join">Join lobby</button></div>
   </form>
   <section id="roster" hidden>
+    <label id="mapPicker">Arena <select id="roomMap" aria-label="Lobby arena"><option value="0">Summit Arena</option><option value="1">Foundry Bando</option></select></label>
     <label id="sizePicker">Team size <select id="roomSize" aria-label="Lobby team size"><option value="2">2v2</option><option value="3">3v3</option></select></label>
     <div class="step"><span id="team"></span><span id="occupied"></span></div>
     <div class="teams"><section><h3>Blue</h3><ol id="blue"></ol></section><section><h3>Orange</h3><ol id="orange"></ol></section></div>
@@ -165,6 +199,10 @@
         <label>Throttle expo % <input id="throttleExpo" type="number" required min="0" max="100"></label>
       </div>
       <p id="throttleHelp">Throttle expo softens response around the midpoint. At 0% expo the curve is linear.</p>
+      <label class="angle" for="fov">Field of view
+        <input type="range" min="50" max="130" step="1" id="fov">
+        <output id="fovValue" for="fov"></output>
+      </label>
       <div class="tuneTools"><button type="button" class="link" id="resetTune">Restore defaults</button>
         <button type="button" class="link" id="exitFlight">Main menu</button></div>
       <p id="tuneStatus" role="status"></p>

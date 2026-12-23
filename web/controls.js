@@ -329,6 +329,9 @@ export function sticks(){
     throttle:axis('ShiftLeft','ControlLeft'),hold:down.has('Space'),radio:false,tilt}
 }
 export function key(code,pressed){if(pressed)down.add(code);else down.delete(code)}
+export const defaultFov=87
+export const getFov=()=>Math.max(50,Math.min(130,Number(localStorage.getItem('rotor-fov'))||defaultFov))
+export const setFov=value=>localStorage.setItem('rotor-fov',String(Math.max(50,Math.min(130,value))))
 export function adjustTilt(delta){
   pilot.tilt=Math.min(60,Math.max(0,pilot.tilt+delta))
   localStorage.setItem('rotor-profile',JSON.stringify(pilot))

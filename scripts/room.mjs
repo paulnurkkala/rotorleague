@@ -22,12 +22,12 @@ function reset(seat){
 export function room(core){
   const world=new Float32Array(core.memory.buffer,core.arena_reset(0),worldSize)
   const seats=Array(6).fill(null),order=[]
-  let phase='lobby',finishAt=0,clock=0,teamSize=3
+  let phase='lobby',finishAt=0,clock=0,teamSize=3,mapId=0
   const inform=(seat,message)=>seat.ws.send(JSON.stringify(message))
   function roster(){
     const pilots=seats.map(s=>s?.name??null)
     const sources=seats.map(s=>s?.offline?'Disconnected':s?.source??null)
-    for(const s of order)inform(s,{type:'room',phase,teamSize,pilots,sources,me:s.slot,captain:order[0].slot})
+    for(const s of order)inform(s,{type:'room',phase,teamSize,mapId,pilots,sources,me:s.slot,captain:order[0].slot})
   }
   function publish(){
     const packet=pack(core,world,seats)
@@ -35,7 +35,8 @@ export function room(core){
       if(s.ws.bufferedAmount<packet.byteLength*4||phase==='results')s.ws.send(packet)
     }
   }
-  function join(ws,name,flight,tilt,requestedSize,source){
+  function join(ws,name,flight,tilt,requestedSize,source,requestedMap){
+    if(!order.length)mapId=requestedMap===1?1:0
     if(!order.length)teamSize=requestedSize===2?2:3
     if(order.length>=teamSize*2||phase==='results')return null
     const blue=seats.slice(0,3).filter(Boolean).length
@@ -69,6 +70,11 @@ export function room(core){
       roster()
       return
     }
+    if(s===order[0]&&data.type==='map'&&phase==='lobby'&&[0,1].includes(data.mapId)){
+      mapId=data.mapId
+      roster()
+      return
+    }
     if(s===order[0]&&data.type==='size'&&phase==='lobby'){
       if([2,3].includes(data.teamSize)&&order.length<=data.teamSize*2){
         teamSize=data.teamSize
@@ -87,6 +93,7 @@ export function room(core){
     if(s===order[0]&&data.type==='start'&&phase==='lobby'){
       const mask=order.reduce((bits,q)=>bits|(1<<q.slot),0)
       core.arena_reset_teams(mask,randomInt(0x100000000),teamSize)
+      core.arena_set_map(mapId)
       core.arena_set_bot_aim([0,1,2].includes(data.botAim)?data.botAim:1)
       for(const q of order){reset(q);q.input=neutral(q.input.tilt)}
       clock=now
@@ -166,9 +173,11 @@ export async function createLobby(){
   wss.on('connection',ws=>{
     let seat,key,count=0,windowStart=0
     ws.alive=true
+    const joinDeadline=setTimeout(()=>{if(!seat)ws.terminate()},15000)
     ws.on('error',()=>ws.terminate())
     ws.on('pong',()=>{ws.alive=true})
     ws.on('close',()=>{
+      clearTimeout(joinDeadline)
       if(seat)match.leave(seat)
       if(key)reserved.delete(key)
     })
@@ -197,7 +206,8 @@ export async function createLobby(){
         const flight=await createFlight(rates,config)
         if(ws.readyState!==WebSocket.OPEN)return
         const tilt=Number.isFinite(data.tilt)?clamp(data.tilt,0,Math.PI/3):.33
-        seat=match.join(ws,name,flight,tilt,data.teamSize,data.source)
+        seat=match.join(ws,name,flight,tilt,data.teamSize,data.source,data.mapId)
+        clearTimeout(joinDeadline)
         if(!seat)reject('Lobby changed. Join again in a moment.')
       }catch(err){console.error(err);reject('Could not initialize aircraft. Try joining again.')}
     })

@@ -197,9 +197,12 @@ export function hud(canvas,camera,data){
     }
     if(i!==owner)marker(b.slice(0,3),names[i],col)
   }
+  const longShot=owner===me&&p[0]*side<0
+  if(longShot&&data.sight?.clear)text('ICING  /  CROSS MIDFIELD TO SCORE',x,y-80,'#86ddff','bold 18px Cond')
+  const pathColor=data.sight?.clear?(longShot?'#86ddff':'#86ff73'):yellow
   for(let i=0;i<data.preview.length;i+=3){
     const [X,Y,off]=project(data.preview[i],data.preview[i+1],data.preview[i+2])
-    if(!off)dot(X,Y,data.sight?.clear?3.4:2.4,data.sight?.clear?'#86ff73':yellow)
+    if(!off)dot(X,Y,data.sight?.clear?3.4:2.4,pathColor)
   }
   dot(x,y,2.5,'white')
   c.lineWidth=2;c.strokeStyle='white'
@@ -210,11 +213,12 @@ export function hud(canvas,camera,data){
     const [,, ,outside,X,Y]=project(...data.sight.pos)
     if(!outside){
       c.save();c.translate(X,Y);c.rotate(Math.PI/4)
-      c.lineWidth=2.5;c.strokeStyle=data.sight.clear?'#86ff73':yellow
+      c.lineWidth=2.5;c.strokeStyle=pathColor
       c.strokeRect(-6,-6,12,12);c.restore()
     }
   }
-  if(data.showTilt)text('TILT '+Math.round(data.tilt*180/Math.PI)+'°',x,y-50,'white','500 14px Mono')
+  if(data.showFov)text('FOV '+camera.fov+'°',x,y-50,'#d0ff33','bold 20px Cond')
+  else if(data.showTilt)text('TILT '+Math.round(data.tilt*180/Math.PI)+'°',x,y-50,'white','500 14px Mono')
   if(state[116+me]){
     const border=c.createRadialGradient(x,y,h*.32,x,y,Math.hypot(x,y))
     border.addColorStop(0,'transparent')
@@ -245,6 +249,16 @@ export function hud(canvas,camera,data){
     c.fillStyle=armed?'#db95ff':yellow;c.fillRect(x-65,y+41,130*p[10],7)
   }
   shotGraphics(c,state,project,w,h,me)
+  if(data.award){
+    c.save()
+    c.font='italic 900 '+Math.min(30,Math.round(w/28))+'px Race'
+    const width=Math.min(w-36,c.measureText(data.award).width+48),top=Math.max(90,Math.round(h*.14))
+    const ink=data.award.startsWith('ICING')?'#89e2ff':'#d0ff33'
+    c.fillStyle='#091325f2';c.fillRect(x-width/2,top,width,46)
+    c.fillStyle=ink;c.fillRect(x-width/2,top,5,46)
+    c.fillText(data.award,x,top+23,width-20)
+    c.restore()
+  }
   if(data.practice)return
   if(state[respawn+me]){
     const age=(respawnTicks-state[respawn+me])/250
@@ -290,7 +304,6 @@ export function hud(canvas,camera,data){
   c.fillStyle='#0b1221d9';c.fillRect(19,18,110,42)
   text(state[statsOffset(me)]+' PTS',32,39,'#d0ff33','bold 22px Cond')
   if(data.me!=null)text(myTeam?'ORANGE':'BLUE',22,66,team[myTeam],'bold 15px Cond')
-  if(data.award)text(data.award,22,90,'#d0ff33','bold 20px Cond')
   c.restore()
   const speed=Math.hypot(...p.slice(3,6))
   text(Math.round(speed*3.6)+' KM/H',68,h-39,'white','500 15px Mono')

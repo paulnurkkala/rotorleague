@@ -7,6 +7,7 @@ import {GoalRecorder} from './replay.js'
 const {instance:{exports:core}}=await WebAssembly.instantiateStreaming(fetch('./arena.wasm'))
 const world=new Float32Array(core.memory.buffer,core.arena_reset(1),worldSize)
 const player=world.subarray(20,34)
+let selectedMap=0
 let flight, input, running=false, practice=false, last=0, accumulator=0, lastPublish=0
 let queuedTap=false
 const recorder=new GoalRecorder()
@@ -62,7 +63,9 @@ onmessage=async({data})=>{
         practice=false
         const config=tuning(data.rates,data.tuning)
         if(JSON.stringify(flight?.config)!==JSON.stringify(config))flight=await createFlight(data.rates,config)
+        selectedMap=data.mapId
         core.arena_reset_teams(1,Math.floor(Math.random()*4294967296),data.teamSize)
+        core.arena_set_map(selectedMap)
         flight.reset()
         input=data.input
         queuedTap=false
@@ -78,6 +81,7 @@ onmessage=async({data})=>{
           const next=await createFlight(data.tuning.rates,data.tuning)
           flight=next
           core.arena_test_flight()
+          core.arena_set_map(selectedMap)
           queuedTap=false
           send()
           postMessage({tuned:flight.config})
@@ -87,6 +91,7 @@ onmessage=async({data})=>{
         if(data.practice&&!practice){
           practice=true
           core.arena_test_flight()
+          core.arena_set_map(selectedMap)
           flight.reset()
           queuedTap=false
           input=data.input
@@ -124,4 +129,5 @@ onmessage=async({data})=>{
   }catch(err){running=false;postMessage({error:String(err)})}
 }
 setInterval(update,2)
-postMessage({dimensions:[...world.slice(14,20),...world.slice(corner,knockoutCount)]})
+const blocks=new Float32Array(core.memory.buffer,core.arena_obstacles(),6*core.arena_obstacle_count()).slice()
+postMessage({blocks,dimensions:[...world.slice(14,20),...world.slice(corner,knockoutCount)]})

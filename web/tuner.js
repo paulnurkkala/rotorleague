@@ -1,5 +1,5 @@
 import {axes,fields,tuning} from './tuning.js'
-import {pilot,saveTuning,sticks} from './controls.js'
+import {getFov,setFov,defaultFov,pilot,saveTuning,sticks} from './controls.js'
 
 const $=id=>document.getElementById(id)
 export function tuner({apply,resume,exit}){
@@ -24,7 +24,10 @@ export function tuner({apply,resume,exit}){
     $('tuneStatus').textContent=text
     $('tuneStatus').classList.toggle('error',error)
   }
-  function fill(config){
+  $('fov').oninput=()=>$('fovValue').value=$('fov').value+'°'
+  function fill(config,fov=getFov()){
+    $('fov').value=fov
+    $('fov').oninput()
     for(const [key] of fields)config[key].forEach((v,i)=>$(key+i).value=v)
     $('mid').value=config.mid
     $('throttleExpo').value=config.throttleExpo
@@ -39,7 +42,7 @@ export function tuner({apply,resume,exit}){
   $('cancelTune').onclick=resumeFlight
   $('exitFlight').onclick=()=>{dialog.close();exit()}
   $('resetTune').onclick=()=>{
-    fill(tuning())
+    fill(tuning(),defaultFov)
     message('Defaults loaded. Choose Save & fly to apply them.')
   }
   form.onsubmit=e=>{
@@ -65,6 +68,7 @@ export function tuner({apply,resume,exit}){
     finish(config,error){
       $('tuneFields').disabled=false
       if(error)return message('Could not apply this tune. '+error,true)
+      setFov($('fov').valueAsNumber)
       saveTuning(config)
       resumeFlight()
     }

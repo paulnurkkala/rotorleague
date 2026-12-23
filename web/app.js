@@ -132,7 +132,8 @@ function standings(element){
   })
   element.innerHTML=`<table class="standings">
     <caption>Shot % shows accuracy. Save % shows how many of the other team's shots on target you stopped.<br>
-    Goal +100 · Save +80 · KO +40 · Goalie bonus +40 · Carrier bonus +20 · Assist +25 · On target or icing +10</caption>
+    Goal +100 · Save +80 · KO +40 · Carrier bonus +20 · Assist +25 · On target or icing +10<br>
+    Goalie KO bonus +40 when gold is within ${frame.world[14]/4} m of the defended goal.</caption>
     <thead><tr><th>Pilot</th><th>Pts</th><th>Goals</th><th>Assists</th><th>On target</th><th>Saves</th><th>KOs</th></tr></thead>
     <tbody>${rows.join('')}</tbody></table>`
   element.querySelectorAll('tbody tr').forEach(row=>row.cells[0].textContent=names[row.dataset.slot])

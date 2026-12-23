@@ -67,7 +67,8 @@ void planAttack(int team){
   p.wing=pick(0,1)<.5f?-1:1;
   p.height=pick(-4,7);
   p.delay=pick(.12f,.52f);
-  p.range=pick(17,29);
+  // Start the wind-up early. A carrier can close another 10 m while charging.
+  p.range=pick(26,40);
   p.gate=pick(5,18);
   p.shotY=pick(-1.65f,1.65f);
   p.shotZ=pick(-1.2f,1.5f);
@@ -571,12 +572,14 @@ void ballStep(){
   // Separating a rear impact can itself carry the tail across the line.
   if(!scoreCrossing(contactPoint,game.ball))deflection(next);
 }
-void destroyPilot(int i,int k,Vec impact,Vec contactPoint){
+void destroyPilot(int i,int k,Vec impact,Vec contactPoint,Vec goldAtHit){
   BludgeonFlight& flight=flights[k];
   Pilot& p=game.pilots[i];
   // Freeze roles at impact. A waiting teammate may inherit the crease
   // immediately, even during a piercing shot.
   const bool carrier=game.owner==i,keeper=goalie(i);
+  const Vec homeGoal={-sign(i)*game.goalX,0,game.goalZ};
+  const bool bonus=keeper&&length(goldAtHit-homeGoal)<=game.length*.25f;
   if(carrier){
     game.owner=-1;
     thrower=lastCarrier=previousHolder=-1;
@@ -602,7 +605,7 @@ void destroyPilot(int i,int k,Vec impact,Vec contactPoint){
   game.knockoutCount[i]=++flight.knockouts;
   PilotStats& stats=game.stats[int(game.killer[i])];
   stats.knockouts++;
-  stats.points+=knockoutPoints+(keeper?goalieBonus:0)+(carrier?carrierBonus:0);
+  stats.points+=knockoutPoints+(bonus?goalieBonus:0)+(carrier?carrierBonus:0);
   game.stun[i]=game.bump[i]=0;
   p.vel={};
   p.hold=p.charge=0;
@@ -707,7 +710,8 @@ void bludgeonStep(int k,Vec oldBall){
       weaponCharge[victim]=pick(.4f,.9f);
       return;
     }
-    destroyPilot(victim,k,incoming,from+(b.pos-from)*first);
+    const Vec goldAtHit=oldBall+(game.ball-oldBall)*first;
+    destroyPilot(victim,k,incoming,from+(b.pos-from)*first,goldAtHit);
     if(flight.banked){
       b.vel=incoming*(-1);
       disarm(k);
@@ -872,6 +876,26 @@ int screen(int team,int& defender){
   }
   return ally;
 }
+// A bot can wind up while rounding a tower. Wait for a clear line to
+// the ring before releasing, allowing for the radius of the ball.
+bool clearShot(Vec from,Vec goal){
+  if(!game.mapId)return true;
+  const Vec ray=goal-from;
+  for(const Block& block:blocks){
+    const Vec start=from-block.center,half=block.half;
+    float enter=0,exit=1;
+    auto overlap=[&](float offset,float delta,float extent){
+      extent+=radius;
+      if(__builtin_fabsf(delta)<.00001f)return __builtin_fabsf(offset)<=extent;
+      float a=(-extent-offset)/delta,b=(extent-offset)/delta;
+      enter=maxf(enter,minf(a,b));
+      exit=minf(exit,maxf(a,b));
+      return enter<=exit;
+    };
+    if(overlap(start.x,ray.x,half.x)&&overlap(start.y,ray.y,half.y)&&overlap(start.z,ray.z,half.z))return false;
+  }
+  return true;
+}
 void ai(int i,int chaser,int mark){
   Pilot& p=game.pilots[i];
   const Plan& plan=plans[i/3];
@@ -914,8 +938,7 @@ void ai(int i,int chaser,int mark){
         target.z+=4;
       }
     }
-    // Round the blocking tower before committing to a shot.
-    bool shoot=(!game.mapId||p.pos.x*side>35.8f||p.pos.z>30)&&dist<plan.range&&p.pos.z>game.goalZ-9&&(!wantsPass||p.caught>.9f);
+    bool shoot=dist<plan.range&&p.pos.z>game.goalZ-9&&(!wantsPass||p.caught>.9f);
     if(!plannedCharge&&((shoot&&(!blocked||p.caught>2))||receiver>=0)){
       plannedCharge=clamp((dist-4)/30,.34f,.9f);
       acquire(i);
@@ -931,18 +954,21 @@ void ai(int i,int chaser,int mark){
       offset=offset+Vec{0,sight.horizontal,sight.vertical}*spread;
     }
     Vec lead=receiver>=0?game.pilots[receiver].vel:Vec{};
-    float speed=12+26*plannedCharge;
+    // Holding for an opening can take the charge past the planned power.
+    const float power=maxf(plannedCharge,p.charge);
+    float speed=12+26*power;
     float t=dist/speed;
     for(int iter=0;iter<5;iter++){
       float travel=t/(1+.225f*t+.017f*t*t);
       aim=offset+lead*t-p.vel*(.65f*travel);
       aim.z+=gravity*(t-travel)/drag;
       aim=aim-cross(cross(unit(offset),Vec{0,0,1}),limit(unit(offset)*speed,38))
-        *(.5f*t*t*plannedCharge*spinLift/(38*1.20f));
+        *(.5f*t*t*power*spinLift/(38*1.20f));
       t=clamp(t+(length(aim)-speed*travel)/speed,.075f,1.6f);
     }
     p.aim=shooting?track(i,aim):unit(aim);
-    p.hold=p.charge<plannedCharge||(plannedCharge&&blocked&&p.caught<1.5f);
+    p.hold=p.charge<plannedCharge||(plannedCharge&&blocked&&p.caught<1.5f)||
+      (shooting&&(p.pos.x*side<0||!clearShot(socket(p),goal)));
   }else if(opening){
     target=weapon(pickup).pos;
     follow=weapon(pickup).vel;

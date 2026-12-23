@@ -227,11 +227,12 @@ export function hud(canvas,camera,data){
     border.addColorStop(1,'rgba(255,125,56,'+state[116+me]/108+')')
     c.fillStyle=border;c.fillRect(0,0,w,h)
   }
-  const ko=latestKnockout(state,me)
+  // Keep the victim, points and clock warning on separate lines on short screens.
+  const ko=latestKnockout(state,me),awardTop=Math.max(108,Math.round(h*.14))
   if(ko>=0){
     const count=state[knockoutCount+ko]
-    if(count>1)text('COLLATERAL KILL   ×'+count,x,95,'#f6c6ff','italic 900 27px Race')
-    else text('KNOCKOUT   /   '+names[ko],x,95,'#f6c6ff','bold 21px Cond')
+    if(count>1)text('COLLATERAL KILL   ×'+count,x,85,'#f6c6ff','italic 900 27px Race')
+    else text('KNOCKOUT   /   '+names[ko],x,85,'#f6c6ff','bold 21px Cond')
   }
   if(state[104+me])text('DISABLED  '+(state[104+me]/250).toFixed(1)+'s',x,y+54,'#ffad8b','bold 22px Cond')
   else if(state.subarray(104,110).some((ticks,j)=>ticks>100&&state[110+j]===me))text('BASH',x,y+54,yellow,'bold 20px Cond')
@@ -254,7 +255,7 @@ export function hud(canvas,camera,data){
   if(data.award){
     c.save()
     c.font='italic 900 '+Math.min(30,Math.round(w/28))+'px Race'
-    const width=Math.min(w-36,c.measureText(data.award).width+48),top=Math.max(90,Math.round(h*.14))
+    const width=Math.min(w-36,c.measureText(data.award).width+48),top=awardTop
     const ink=data.award.startsWith('ICING')?'#89e2ff':'#d0ff33'
     c.fillStyle='#091325f2';c.fillRect(x-width/2,top,width,46)
     c.fillStyle=ink;c.fillRect(x-width/2,top,5,46)
@@ -331,11 +332,12 @@ export function hud(canvas,camera,data){
     text(state[k+1],X,40,'#10182a','bold 27px Cond')
   }
   text(state[overtime]?'OT':Math.floor(sec/60)+':'+num(sec%60),x,40,sec>10?'white':sec?'#ff8d62':'#d0ff33','bold 25px Cond')
+  const warningY=Math.max(h*.23,data.award?awardTop+72:ko>=0?126:87)
   if(!state[4]&&!state[countdown]&&sec>0&&(sec===60||sec===59||sec===30||sec===29||sec<=10)){
-    text(sec>30?'1 MINUTE LEFT':sec>10?'30 SECONDS LEFT':sec,x,h*.23,'#ffbd74','italic 900 38px Race')
+    text(sec>30?'1 MINUTE LEFT':sec>10?'30 SECONDS LEFT':sec,x,warningY,'#ffbd74','italic 900 38px Race')
   }
   if(!sec&&state[5]<0&&!state[4]&&!state[overtime]){
-    text('LAST PLAY',x,82,'#d0ff33','italic 900 23px Race')
+    text('LAST PLAY',x,data.award||ko>=0?warningY:82,'#d0ff33','italic 900 23px Race')
   }
   if(!state[4]&&(state[countdown]||state[kickoffAge]<105)){
     const n=Math.ceil(state[countdown]/250)

@@ -204,7 +204,47 @@ test('carrier KO awards 60 for gold, 40 for violet or empty, on either team',()=
     assert.equal(knockoutAward(s,before,victim),'')
   }
 })
-test('only the active home goalie awards 80, or 100 with gold, before the crease transfers',()=>{
+test('goalie bonus uses the distance from gold to the defended ring at impact',()=>{
+  // The hit occurs halfway through the tick. The last two shots cross
+  // the 30 m boundary after impact but before the next frame.
+  const cases=[
+    [0,0,16,0,40],[-50,0,16,0,40],
+    [20,0,16,0,80],[19.99,0,16,0,40],
+    [26,18,16,0,80],[26,18.1,16,0,40],
+    [50,0,47,0,40],[50,0,45,0,80],
+    [19.9,0,16,37,40],[20.1,0,16,-37,80]
+  ]
+  for(const map of [0,1])for(const shooter of [0,3])for(const [x,y,z,vx,points] of cases){
+    const {s,c,run}=setup()
+    c.arena_set_map(map)
+    const keeper=3-shooter,side=shooter===0?1:-1
+    for(let i=0;i<6;i++)if(i!==keeper&&i!==shooter)s[respawn+i]=-1
+    s.set([side*44,0,16],20+14*keeper)
+    run()
+    assert.ok(isGoalie(s,keeper))
+    s.set([side*x,y,z,side*vx,0,0],8)
+    s.set([side*42.7,0,16,90*side,0,0,-1,500,shooter],weaponOffset(0))
+    const before=s.slice()
+    run()
+    assert.equal(pilotStats(s,shooter).points,points,'gold at '+[side*x,y,z,side*vx])
+    assert.equal(knockoutAward(s,before,shooter),points===80?'GOALIE KO':'')
+    assert.equal(s[324+keeper/3],-1,'a regular KO still releases the crease')
+  }
+})
+test('a high goalie carrying gold outside the bonus range still earns only the carrier bonus',()=>{
+  const {s,run}=setup()
+  s[respawn+5]=-1
+  s.set([44,0,47],62)
+  s[3]=3
+  run()
+  assert.ok(isGoalie(s,3))
+  const before=s.slice()
+  s.set([42.7,0,47,90,0,0,-1,500,0],weaponOffset(0))
+  run()
+  assert.equal(pilotStats(s,0).points,60)
+  assert.equal(knockoutAward(s,before,0),'CARRIER KO')
+})
+test('only the active home goalie gets the nearby bonus before the crease transfers',()=>{
   for(const shooter of [0,3])for(const carrier of [false,true])for(const first of [false,true]){
     const {s,run}=setup()
     const keeper=3-shooter,side=shooter===0?1:-1
@@ -212,7 +252,7 @@ test('only the active home goalie awards 80, or 100 with gold, before the crease
     s.set([side*26,9,16],20+14*(keeper+2))
     s.set([side*44,0,16],20+14*keeper)
     s.set([side*44,6,16],20+14*(keeper+1))
-    s.set([0,0,35],8)
+    s.set([side*28,10,16],8)
     if(carrier)s[3]=victim
     run()
     assert.ok(isGoalie(s,keeper))
@@ -875,6 +915,29 @@ test('bot with an open teammate passes before shooting',()=>{
   for(let i=0;i<500&&s[3]!==0;i++)run()
   assert.equal(s[3],0)
   assert.equal(pilotStats(s,1).attempts,0)
+})
+test('bot breakaways release from farther out on both maps and stay in the attacking half',()=>{
+  const {s,c,run}=setup(0,true)
+  for(const map of [0,1])for(const i of [0,3]){
+    const side=i===0?1:-1
+    let longShots=0
+    for(let seed=1;seed<=16;seed++){
+      c.arena_reset_seeded(0,seed)
+      c.arena_set_map(map)
+      s[kickoffAge]=1500
+      for(let j=0;j<6;j++)if(i!==j)s[respawn+j]=-1
+      s[3]=i
+      s.set([side*5,0,16.82,side*10,0,0],20+14*i)
+      for(let tick=0;tick<1300&&s[3]===i;tick++)run()
+      assert.equal(s[141],i)
+      assert.equal(pilotStats(s,i).attempts,1)
+      const x=side*s[143],y=s[144],z=s[145]
+      assert.ok(x>0)
+      if(Math.hypot(x-s[17],y,z-s[18])>=20)longShots++
+      if(map&&x<35.8)assert.ok(Math.abs(y)>8.8||z>26.8,'clear the tower')
+    }
+    assert.ok(longShots>=8,'at least half the breakaways shoot from 20 m or more')
+  }
 })
 test('bot aim depends on range, pressure and selected level, with no release-time dice roll',()=>{
   const {c,s,p,run}=setup(62,true)

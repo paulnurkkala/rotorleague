@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {multiplayer,online,gameSpeed} from './lan.js'
+import {updateRotors} from './rotors.js'
+import {multiplayer,online,thrustScale} from './lan.js'
 import {tuner} from './tuner.js'
 import {arena,foundry} from './arena.js'
 import {racer,rival,orb,glow,blue,orange,bludgeon,explosion} from './models.js'
@@ -101,7 +102,6 @@ let tiltUntil=0,fovUntil=0
 let award=null,boardUpdate=0
 let playWhenReady=false,restartAt=0
 const replays=replayControls({
-  gameSpeed,
   enter(){
     hotkeys.close()
     mode='replay'
@@ -174,7 +174,7 @@ function init(){
   $('controls').disabled=true
   $('homeMap').textContent=map.selectedOptions[0].text.toUpperCase()
   map.disabled=teamSize.disabled=true
-  send('init',{gameSpeed,input:sticks()||{tilt:pilot.tilt*Math.PI/180},rates:pilot.rates,tuning:pilot.tuning,mapId:Number(map.value),teamSize:Number(teamSize.value)})
+  send('init',{thrustScale,input:sticks()||{tilt:pilot.tilt*Math.PI/180},rates:pilot.rates,tuning:pilot.tuning,mapId:Number(map.value),teamSize:Number(teamSize.value)})
 }
 function failure(msg){
   $('notice').textContent='Flight controller unavailable. '+msg
@@ -250,7 +250,7 @@ function receive(data,sharedGoal=false){
       replays.record(data.goal,mode==='play',sticks())
       if(mode==='play'){
         if(sound)stadium.goal(data.world[6])
-        restartAt=performance.now()+1200/gameSpeed
+        restartAt=performance.now()+1200
       }
     }
     if(!sharedGoal&&frame.world[5]>=0&&(mode==='play'||mode==='pause')){
@@ -696,6 +696,7 @@ function drawHud(){
 // A separate instance keeps exhibition goals out of live games and player stats.
 function createExhibition(module){
   const sim=new WebAssembly.Instance(module).exports
+  sim.arena_set_thrust(thrustScale)
   const world=new Float32Array(sim.memory.buffer,sim.arena_reset(0),worldSize)
   const data={world,quat:[1,0,0,0]}
   let selection='',debt=0,finished=0
@@ -722,7 +723,7 @@ function createExhibition(module){
   }
 }
 const homeFocus=new T.Vector3(3,14,-22),homeTarget=new T.Vector3()
-const pose={roll:0,pitch:0,yaw:0,lift:0,spin:0,last:0}
+const pose={roll:0,pitch:0,yaw:0,lift:0,last:0}
 // Capture both arenas once from the same angle, using the existing WebGL context.
 let previewsReady=false
 function previewArenas(){
@@ -746,7 +747,7 @@ function previewArenas(){
   previewsReady=true
 }
 function renderHome(t){
-  const dt=Math.min(.1,t-pose.last)*gameSpeed
+  const dt=Math.min(.1,t-pose.last)
   pose.last=t
   const data=exhibition(dt),s=data.world
   camera.fov=58
@@ -772,12 +773,11 @@ function renderHome(t){
     pose[axis]+=(value-pose[axis])*ease
   }
   cameraMount.rotation.x=-pilot.tilt*Math.PI/180
-  pose.spin+=dt*(2.3+Math.max(0,pose.lift)*16+Math.abs(pose.pitch)*5+Math.abs(pose.roll)*5+Math.abs(pose.yaw)*4)
+  updateRotors(props,input,dt)
   drone.position.set((narrow?.07:.39)*span*portrait.aspect-.18*pose.roll,
     (narrow?.37:-.03)*span+Math.sin(t*1.6)*.045+pose.lift*span*.17,.24*pose.pitch)
   drone.rotation.set(.30+Math.sin(t*.7)*.03+pose.pitch*.54,
     -.59+Math.sin(t*.45)*.078-pose.yaw*1.1,-.18+pose.roll*.66,'YXZ')
-  props.forEach((hub,i)=>{hub.rotation.y=hub.userData.spinDirection*(pose.spin+.22*i)})
   renderer.render(showroom,portrait)
 }
 function render(ms){

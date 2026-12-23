@@ -19,7 +19,7 @@ function reset(seat){
   seat.flight.reset(seat.slot>=3)
   seat.tap=false
 }
-export function room(core,gameSpeed=1){
+export function room(core){
   const world=new Float32Array(core.memory.buffer,core.arena_reset(0),worldSize)
   const seats=Array(6).fill(null),order=[]
   let phase='lobby',finishAt=0,clock=0,teamSize=3,mapId=0
@@ -93,7 +93,7 @@ export function room(core,gameSpeed=1){
       core.arena_set_map(mapId)
       core.arena_set_bot_aim([0,1,2].includes(data.botAim)?data.botAim:1)
       for(const q of order){reset(q);q.input=neutral(q.input.tilt)}
-      clock=now*gameSpeed
+      clock=now
       phase='live'
       roster()
       publish()
@@ -122,12 +122,9 @@ export function room(core,gameSpeed=1){
     if(phase!=='live')return
     // Bound catch-up after host sleep. A goal freezes all clients for
     // the shared instant replay. Nobody can pause somebody else's clock.
-    // Scale only simulation time. Input freshness and socket deadlines
-    // continue to use the wall clock, even in a faster playtest.
-    const simNow=now*gameSpeed
-    clock=Math.max(clock,simNow-80*gameSpeed)
+    clock=Math.max(clock,now-80)
     const tick=world[0],before=world[countdown]
-    while(simNow-clock>=4){
+    while(now-clock>=4){
       clock+=4
       const frozen=world[4]||world[countdown]
       for(const s of order){
@@ -146,7 +143,7 @@ export function room(core,gameSpeed=1){
       if(world[countdown]===750)for(const s of order)reset(s)
       if(world[5]>=0){
         phase='results'
-        finishAt=now+9000+(world[4]?multiplayerReplayTicks*4/gameSpeed:0)
+        finishAt=now+9000+(world[4]?multiplayerReplayTicks*4:0)
         publish()
         roster()
         return
@@ -157,9 +154,10 @@ export function room(core,gameSpeed=1){
   return {step,join,leave,message,seats,world,get phase(){return phase},get capacity(){return teamSize*2}}
 }
 
-export async function createLobby(gameSpeed=1){
+export async function createLobby(thrustScale=1){
   const {instance:{exports:core}}=await WebAssembly.instantiate(await readFile('public/arena.wasm'))
-  const match=room(core,gameSpeed)
+  core.arena_set_thrust(thrustScale)
+  const match=room(core)
   const wss=new WebSocketServer({noServer:true,maxPayload:1024,perMessageDeflate:false})
   const timer=setInterval(()=>match.step(performance.now()),12)
   const reserved=new Set()
@@ -204,7 +202,7 @@ export async function createLobby(gameSpeed=1){
       key=name.toLowerCase()
       reserved.add(key)
       try{
-        const flight=await createFlight(rates,config)
+        const flight=await createFlight(rates,config,thrustScale)
         if(ws.readyState!==WebSocket.OPEN)return
         const tilt=Number.isFinite(data.tilt)?clamp(data.tilt,0,Math.PI/3):.33
         seat=match.join(ws,name,flight,tilt,data.teamSize,data.source,data.mapId)

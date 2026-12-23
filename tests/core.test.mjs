@@ -916,6 +916,29 @@ test('bot with an open teammate passes before shooting',()=>{
   assert.equal(s[3],0)
   assert.equal(pilotStats(s,1).attempts,0)
 })
+test('both bot teams get 1.5× acceleration with the usual clock and ball physics',()=>{
+  const {c,s,run}=setup(0,true)
+  for(const team of [0,3])for(const loaded of [false,true]){
+    const sample=scale=>{
+      c.arena_set_thrust(scale)
+      c.arena_reset_teams(0,13,3)
+      assert.equal(c.arena_thrust(),scale)
+      assert.equal(s[countdown],750)
+      for(let i=0;i<6;i++)if(i!==team)s[respawn+i]=-1
+      s[kickoffAge]=1500
+      const k=20+14*team
+      s.set([team?20:-20,0,16,0,0,0],k)
+      s.set([0,0,16,0,0,0],8)
+      if(loaded){s[3]=team;s[k+13]=1}
+      run()
+      return {speed:Math.hypot(...s.slice(k+3,k+6)),clock:s[7],gold:s.slice(8,14)}
+    }
+    const normal=sample(1),test=sample(1.5)
+    assert.ok(Math.abs(test.speed/normal.speed-1.5)<.001)
+    assert.equal(normal.clock,test.clock)
+    if(!loaded)assert.deepEqual(normal.gold,test.gold)
+  }
+})
 test('bot breakaways release from farther out on both maps and stay in the attacking half',()=>{
   const {s,c,run}=setup(0,true)
   for(const map of [0,1])for(const i of [0,3]){

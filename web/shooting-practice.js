@@ -22,6 +22,7 @@ function face(s,i,x,y,z){
 // Only the keeper and bludgeon pilot have scripted movement. The normal
 // match drives the pursuit bot, tackles, charge, flight, catches and goals.
 export function shootingPractice(core,s,resetFlight,level=1,progress=0,random=Math.random){
+  const thrust=core.arena_thrust()
   const stats={ticks:0,attempts:0,goals:0,saves:0,knockouts:0,streak:0,best:0}
   // Replaying a cleared mode starts a fresh set without losing the unlock.
   const saved=()=>progress>=level*quota&&level<shootingLevels.length?0:clamp(progress-(level-1)*quota,0,quota)
@@ -98,7 +99,7 @@ export function shootingPractice(core,s,resetFlight,level=1,progress=0,random=Ma
     }
     const x=47-.8*Math.sin(t*2+phase)
     const speed=dive?3+level*.75:5
-    const accel=(dive?7+level*1.25:14)/250
+    const accel=(dive?7+level*1.25:14)*thrust/250
     steer(62,x,speed,accel)
     steer(63,y,speed,accel)
     steer(64,z,speed,accel)

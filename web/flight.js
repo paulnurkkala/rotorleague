@@ -20,7 +20,7 @@ const tune={
   f_roll:90,f_pitch:85,f_yaw:195,
   iterm_relax:'RPY',iterm_relax_cutoff:5,feedforward_boost:5,tpa_rate:20
 }
-export async function createFlight(rates=defaults,settings){
+export async function createFlight(rates=defaults,settings,thrustScale=1){
   const config=tuning(rates,settings)
   TALL_GRASS_PATCHES.length=0
   const url=new URL('./bf/bf_sitl.mjs',import.meta.url)
@@ -51,6 +51,11 @@ export async function createFlight(rates=defaults,settings){
   }
   fc.cliCommand('save',500)
   const params=structuredClone(frame.params)
+  // FPVsim models thrust as cT·ω² − cV·ω·inflow. Scale both terms so
+  // the same rotor speed and airflow give the requested force in flight.
+  params.cT*=thrustScale
+  params.cV*=thrustScale
+  const hoverPower=.565/Math.sqrt(thrustScale)
   const loop=new SimLoop(fc,params)
   const quad=loop.quad, body=quad.s
   quad.setBatteryMode('lap-two')
@@ -112,7 +117,7 @@ export async function createFlight(rates=defaults,settings){
       const nose=Math.asin(clamp(2*(w*y-z*x),-1,1))
       const err=(radio?2*throttle-1:throttle)*7+body.velocity[2]
       trim=clamp(trim+err*.0008,-.26,.26)
-      const power=.565+trim+err*.078+.47*(1-Math.cos(nose)*Math.cos(bank))
+      const power=hoverPower+trim+err*.078+.47*(1-Math.cos(nose)*Math.cos(bank))
       loop.setRC(pulse((roll*.6-bank)*1.4),pulse((nose+pitch*.92)*1.55),
         pulse(power*2-1),pulse(yaw*.51),1800)
     }
@@ -145,5 +150,5 @@ export async function createFlight(rates=defaults,settings){
     p[6]=direction[0];p[7]=direction[1];p[8]=-direction[2]
     p[9]=hold?1:0
   }
-  return {advance,reset,body,fc,params,cameraUp,facing,config}
+  return {advance,reset,body,fc,params,cameraUp,facing,config,thrustScale}
 }

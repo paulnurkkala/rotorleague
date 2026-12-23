@@ -35,6 +35,7 @@ struct BotAim {
 };
 BotAim sights[6];
 float aimSpread,aimDelay;
+float thrustScale=1;
 bool tangled[6][6];
 Vec cameraUp[6],spin;
 float plannedCharge;
@@ -1096,9 +1097,11 @@ void ai(int i,int chaser,int mark){
   Vec goalVel=limit((target-p.pos)*1.65f+follow,13.f*speed/(1+.32f*p.load));
   goalVel.x*=horizontal;goalVel.y*=horizontal;
   if(game.kickoffAge<180)goalVel={};
-  Vec accel=limit((goalVel-p.vel)*3.8f,10.5f*speed/(1+.18f*p.load));
+  // Bots model available thrust as an acceleration limit. Preserve
+  // cruise targets, reaction time and unpowered descent.
+  Vec accel=limit((goalVel-p.vel)*3.8f,10.5f*speed*thrustScale/(1+.18f*p.load));
   accel.x*=horizontal;accel.y*=horizontal;
-  accel.z=clamp(accel.z,-11.5f*speed,10.f*speed);
+  accel.z=clamp(accel.z,-11.5f*speed,10.f*speed*thrustScale);
   p.vel=p.vel+accel*(dt*(goalie(i)?1.25f:1.f));
   p.pos=p.pos+p.vel*dt;
 }
@@ -1109,6 +1112,8 @@ RL void arena_set_external(int slot,int enabled){
   if(enabled)external|=1u<<slot;
   else external&=~(1u<<slot);
 }
+RL void arena_set_thrust(float scale){thrustScale=scale==1.5f?1.5f:1.f;}
+RL float arena_thrust(){return thrustScale;}
 RL void arena_set_bot_aim(int level){
   aimSpread=level==0 ? 1.35f : level==2 ? .52f : 1.f;
   aimDelay=level==0 ? .125f : level==2 ? .045f : .075f;

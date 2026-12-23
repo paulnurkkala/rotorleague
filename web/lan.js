@@ -8,13 +8,13 @@ const bots=['FROST',...names.slice(1)]
 const status=msg=>$('lanStatus').textContent=msg
 const lobby=$('lobby')
 export const online=document.documentElement.hasAttribute('data-playtest')
-export const gameSpeed=Number(document.documentElement.dataset.gameSpeed)||1
+export const thrustScale=Number(document.documentElement.dataset.thrust)||1
 if(online){
   $('testNote').hidden=$('devChanges').hidden=false
   $('lan').firstChild.textContent='Online lobby '
   $('lobbyTitle').firstChild.textContent='Online '
-  document.querySelector('#hero .kicker').lastChild.textContent=gameSpeed===1?' DEV  /  FRIENDS PLAYTEST':' DEV  /  '+gameSpeed+'× SPEED TEST'
-  $('speedTest').hidden=gameSpeed===1
+  document.querySelector('#hero .kicker').lastChild.textContent=thrustScale===1?' DEV  /  FRIENDS PLAYTEST':' DEV  /  '+thrustScale+'× THRUST TEST'
+  $('thrustTest').hidden=thrustScale===1
   document.title='Rotor League · DEV'
   const code=new URLSearchParams(location.hash.slice(1)).get('invite')
   if(code){

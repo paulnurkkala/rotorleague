@@ -19,9 +19,9 @@ const interfaces=Object.values(networkInterfaces()).flat().filter(n=>n.family===
 const addresses=lan?interfaces.filter(n=>!process.env.LAN_IP||n.address===process.env.LAN_IP):[]
 const urls=dev?['https://'+host]:addresses.map(n=>'http://'+n.address+':'+port)
 if(lan&&!addresses.length)throw Error('No private IPv4 LAN adapter found. Check your network and LAN_IP.')
-// Opt in per dev release. The room and its page use the same clock.
-const gameSpeed=dev&&existsSync('public/.speed-test')?1.5:1
-const lobby=await createLobby(gameSpeed)
+// The dev release determines thrust for both browser and server.
+const thrustScale=dev&&existsSync('public/.thrust-test')?1.5:1
+const lobby=await createLobby(thrustScale)
 for(const device of [{address:'127.0.0.1',cidr:'127.0.0.1/8'},...addresses]){
   const subnet=new BlockList()
   subnet.addSubnet(device.address,Number(device.cidr.split('/')[1]))
@@ -51,7 +51,7 @@ for(const device of [{address:'127.0.0.1',cidr:'127.0.0.1/8'},...addresses]){
       const data=await readFile('public/'+file)
       res.writeHead(200,{'Content-Type':mime[extname(file)]})
       if(dev&&file==='index.html'){
-        return res.end(data.toString().replace('<html lang="en">',`<html lang="en" data-playtest data-game-speed="${gameSpeed}">`))
+        return res.end(data.toString().replace('<html lang="en">',`<html lang="en" data-playtest data-thrust="${thrustScale}">`))
       }
       res.end(data)
     }catch{res.writeHead(404);res.end()}

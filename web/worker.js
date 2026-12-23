@@ -9,7 +9,7 @@ import {GoalRecorder} from './replay.js'
 const {module:arenaModule,instance:{exports:core}}=await WebAssembly.instantiateStreaming(fetch('./arena.wasm'))
 const world=new Float32Array(core.memory.buffer,core.arena_reset(1),worldSize)
 const player=world.subarray(20,34)
-let selectedMap=0,drill=null,gameSpeed=1
+let selectedMap=0,drill=null
 let flight, input, running=false, practice=false, last=0, accumulator=0, lastPublish=0
 let queuedTap=false
 const recorder=new GoalRecorder()
@@ -29,7 +29,7 @@ function fly(){
 function update(){
   if(!running)return
   const now=performance.now()
-  accumulator+=Math.min(60,now-last)*gameSpeed
+  accumulator+=Math.min(60,now-last)
   last=now
   while(accumulator>=4){
     accumulator-=4
@@ -68,8 +68,11 @@ onmessage=async({data})=>{
         drill=null
         practice=false
         const config=tuning(data.rates,data.tuning)
-        if(JSON.stringify(flight?.config)!==JSON.stringify(config))flight=await createFlight(data.rates,config)
-        gameSpeed=data.gameSpeed??1
+        core.arena_set_thrust(data.thrustScale??1)
+        const thrustScale=core.arena_thrust()
+        if(flight?.thrustScale!==thrustScale||JSON.stringify(flight.config)!==JSON.stringify(config)){
+          flight=await createFlight(data.rates,config,thrustScale)
+        }
         selectedMap=data.mapId
         core.arena_reset_teams(1,Math.floor(Math.random()*4294967296),data.teamSize)
         core.arena_set_map(selectedMap)
@@ -85,7 +88,7 @@ onmessage=async({data})=>{
       case 'tune':
         if(!practice||running)break
         try{
-          const next=await createFlight(data.tuning.rates,data.tuning)
+          const next=await createFlight(data.tuning.rates,data.tuning,core.arena_thrust())
           flight=next
           core.arena_test_flight()
           core.arena_set_map(selectedMap)

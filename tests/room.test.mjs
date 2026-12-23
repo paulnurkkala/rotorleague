@@ -15,44 +15,6 @@ test('server accepts bounded pilot controls only',()=>{
   assert.deepEqual(controls({...input,radio:true,roll:45,pitch:-3,throttle:-.6,hold:'true',slot:3}),
     {...input,roll:1,pitch:-1,radio:true,hold:false,assisted:false})
 })
-test('1.5× playtest advances both clients, flight and shared replay at the same rate',()=>{
-  const gameSpeed=1.5
-  const match=room(new WebAssembly.Instance(wasm).exports,gameSpeed),s=match.world
-  let steps=0
-  const join=name=>match.join(peer(),name,{
-    reset(){},advance(){steps++},facing:[1,0,0],cameraUp:[0,0,1],body:{quat:[1,0,0,0],motorOmega:[0]}
-  },.3,2)
-  const a=join('Blue'),b=join('Orange')
-  let now=1234
-  match.message(a,{type:'start'},now)
-  const advance=ms=>{
-    while(ms>0){
-      const dt=Math.min(ms,12)
-      match.step(now+=dt)
-      ms-=dt
-    }
-    assert.equal(a.ws.packet,b.ws.packet)
-  }
-  advance(1999)
-  assert.equal(s[countdown],1)
-  advance(1)
-  assert.equal(s[countdown],0)
-  assert.equal(steps,0)
-  advance(1000)
-  assert.equal(a.ws.packet[0],375)
-  assert.equal(steps,750)
-  assert.equal(s[7],298.5)
-  s.set([50.75,0,16,30,0,0],8)
-  const replayMs=Math.ceil((multiplayerReplayTicks+1)*4/gameSpeed)
-  advance(replayMs-1)
-  assert.equal(s[4],1)
-  advance(1)
-  assert.equal(s[4],0)
-  assert.equal(s[countdown],750)
-  assert.equal(steps,752)
-  match.step(now+5000)
-  assert.equal(s[countdown],720,'catch-up remains bounded to 80 ms of real time')
-})
 test('shared room handles teams, synchronized flight, a goal, results, departure and a new captain',async()=>{
   const core=new WebAssembly.Instance(wasm).exports
   const match=room(core),s=match.world

@@ -55,6 +55,8 @@ RL Match* arena_test_flight();
 RL void arena_set_map(int id);
 RL const float* arena_obstacles();
 RL int arena_obstacle_count();
+RL void arena_set_thrust(float scale); // instance setting, retained across kickoffs and drills
+RL float arena_thrust();
 RL void arena_set_bot_aim(int level); // after reset: 0 relaxed, 1 standard, 2 sharp
 RL void arena_set_external(int slot,int enabled); // transfer a live seat between bot and pilot
 RL void arena_step();

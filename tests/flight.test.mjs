@@ -62,6 +62,32 @@ test('7-inch Betaflight SITL arms, hovers, tips forward and respects governor',a
   assert.ok(Math.abs(p[2]-20)<2)
   assert.deepEqual([...f.fc.rc.slice(5,8)],[1000,1000,1000])
 })
+test('the thrust trial scales rotor force while retaining assisted hover and the RPM limit',async()=>{
+  const stock=await createFlight()
+  const trial=await createFlight(undefined,undefined,1.5)
+  const rpm=f=>f.body.motorOmega.reduce((a,v)=>a+v,0)*30/(4*Math.PI)
+  assert.equal(trial.params.cT,stock.params.cT*1.5)
+  assert.equal(trial.params.cV,stock.params.cV*1.5)
+  assert.equal(trial.params.gravity,stock.params.gravity)
+  assert.ok(Math.abs(rpm(trial)*Math.sqrt(1.5)-rpm(stock))<1)
+  for(const load of [0,1]){
+    const speeds=[]
+    // Start each payload with a fresh flight controller. A high-throttle
+    // governor state carries over if only the aircraft pose is reset.
+    for(const base of [stock,trial]){
+      const f=load?await createFlight(undefined,undefined,base.thrustScale):base
+      const p=new Float32Array(14)
+      p[2]=25;p[13]=load
+      const input={roll:0,pitch:0,yaw:0,tilt:0,throttle:0}
+      for(let i=0;i<750;i++)f.advance(p,input)
+      assert.ok(Math.abs(p[2]-25)<1&&Math.abs(p[5])<.1)
+      for(let i=0;i<125;i++)f.advance(p,{...input,radio:true,throttle:1})
+      assert.ok(rpm(f)>12800&&rpm(f)<13020)
+      speeds.push(p[5])
+    }
+    assert.ok(speeds[1]>speeds[0]*1.4)
+  }
+})
 test('cutting throttle in Acro gives a decisive drop with or without the ball',async()=>{
   const f=await createFlight()
   for(const load of [0,1]){

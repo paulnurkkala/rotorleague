@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {spinDirection} from './rotors.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
@@ -109,7 +110,8 @@ export function racer(parent){
     box(hub,lit,0,-.098,.206,.055,.075,.01)
     cyl(chassis,neon,x,-.118,z,.195,.11)
     cyl(chassis,black,x,-.18,z,.115,.045)
-    hub.userData.spinDirection=-i*j
+    hub.userData.spinDirection=spinDirection(x,z)
+    hub.rotation.y=hub.userData.spinDirection*.22*props.length
     props.push(hub)
     cyl(hub,black,0,.013,0,.128,.068)
     cyl(hub,silver,0,.074,0,.078,.059,6)

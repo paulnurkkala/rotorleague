@@ -154,7 +154,9 @@ The simulator arms automatically in midair. Actual rates start at 200 center, 54
 
 ## Creases and respawn
 
-Each 9 m goal sits in a 27 m diameter crease extending from floor to ceiling. Only horizontal distance from the goal center matters, so climbing and diving preserve entry order. Only the first defender inside their own crease becomes goalie. Attackers keep normal reach. In triples, when a teammate has the role, the usual keeper bot takes their field position until the crease opens again. Goalies stay normal size, catch gold within 2.7 m and accelerate 25% faster. Blue goalies wear gold and Orange goalies wear white. The GK nameplate keeps the original team color. Leaving or getting knocked out passes the role to the longest waiting defender inside. **G** toggles automatic goalie tilt. Choose the angle in **Controls** (default 15°). A knockout shows your next spawn view until the timer ends.
+Each 9 m goal sits in a 27 m diameter crease extending from floor to ceiling. Only horizontal distance from the goal center matters, so climbing and diving preserve entry order. Only the first defender inside their own crease becomes goalie. Attackers keep normal reach. In triples, when a teammate has the role, the usual keeper bot takes their field position until the crease opens again. Goalies stay normal size, catch gold within 2.7 m and accelerate 25% faster. Blue goalies wear gold and Orange goalies wear white. The GK nameplate keeps the original team color. Leaving or getting knocked out passes the role to the longest waiting defender inside. **G** toggles automatic goalie tilt. Choose the angle in **Controls** (default 15°).
+
+Center starts are reserved for kickoffs, including after goals. Mid-play joins, recoveries and returns from a knockout use the home wings. The game reserves your spot when you get hit and shows the view from there during the countdown. When both wings are occupied it can stagger a return 4 m farther back. Training and Test Flight keep their own starting positions.
 
 ## Feedback and changes
 

@@ -1,4 +1,4 @@
-import {countdown,kickoffAge,respawn,spawnOffset,weaponCount,weaponOffset,statsOffset,iceTick} from './match.js'
+import {respawn,spawnOffset,weaponCount,weaponOffset,statsOffset,iceTick} from './match.js'
 
 export const shootingLevels=[
   {name:'1v1',detail:'Beat the keeper',seconds:10,speed:0},
@@ -52,9 +52,7 @@ export function shootingPractice(core,s,resetFlight,level=1,progress=0,random=Ma
     result=''
     promote=false
     rest=release=0
-    core.arena_reset(63)
-    s[countdown]=0
-    s[kickoffAge]=1500
+    core.arena_reset_drill()
     for(let i=0;i<weaponCount;i++)s[weaponOffset(i)+6]=-2
     spawn(0,start)
     spawn(3,[47,side*2.5,16])

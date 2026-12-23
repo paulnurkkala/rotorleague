@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {worldSize,knockoutAward,isGoalie,weaponOffset,weaponCount,respawn,respawnTicks,killer,knockoutCount,latestKnockout,
+import {worldSize,knockoutAward,isGoalie,weaponOffset,weaponCount,spawnOffset,respawn,respawnTicks,killer,knockoutCount,latestKnockout,
   lane,kickoffAge,scorer,assister,pilotStats,countdown,overtime} from '../web/match.js'
 const module=new WebAssembly.Module(readFileSync('public/arena.wasm'))
 function setup(mask=63,opening=false){
@@ -13,9 +13,8 @@ function setup(mask=63,opening=false){
     while(s[countdown])c.arena_step()
     c.arena_step()
   }}
-  const spawn3=s.slice(62,65)
   if(!opening)positionForPlay(s,run)
-  return {c,s,p,run,spawn3}
+  return {c,s,p,run}
 }
 function positionForPlay(s,run){
   // Isolate contact fixtures from the randomized opening formation.
@@ -438,8 +437,41 @@ test('front contact bumps gold on the last protected tick then catches normally'
   run()
   assert.equal(s[3],0)
 })
+test('mid-play recoveries and knockouts use the home wings, even for the kickoff center',()=>{
+  for(const size of [2,3])for(const team of [0,3])for(const map of [0,1]){
+    const {s,c,run}=setup(63,true)
+    const start=i=>s.slice(spawnOffset(i),spawnOffset(i)+3)
+    const pos=i=>s.slice(20+14*i,23+14*i)
+    for(let seed=1;seed<=12;seed++){
+      c.arena_reset_teams(63,seed,size)
+      c.arena_set_map(map)
+      const center=team+s.slice(lane+team,lane+team+size).indexOf(0)
+      assert.ok(Math.abs(start(center)[1])<4)
+      s[countdown]=0
+      c.arena_recover(center)
+      assert.deepEqual(pos(center),start(center))
+      assert.ok(Math.abs(pos(center)[1])>10)
+      const wing=team+(center-team+1)%size
+      if(size===2)assert.ok(pos(center)[1]*pos(wing)[1]<0,'take the free wing')
+      // Simulate a single shot taking the whole team out at once.
+      const cluster=[[0,-.8,11.5],[0,.8,11.5],[0,0,13]]
+      for(let j=0;j<size;j++)s.set(cluster[j],20+14*(team+j))
+      run()
+      s.set([-.08,0,12,90,0,0,-1,500,3-team],weaponOffset(0))
+      run()
+      const preview=Array.from({length:size},(_,j)=>start(team+j))
+      for(const [j,spot] of preview.entries()){
+        assert.equal(s[respawn+team+j],respawnTicks)
+        assert.ok(Math.abs(spot[1])>10&&spot[0]*(team?1:-1)>26&&spot[2]===s[18])
+        for(const other of preview.slice(0,j))assert.ok(Math.hypot(spot[0]-other[0],spot[1]-other[1])>3)
+      }
+      run(respawnTicks)
+      for(const [j,spot] of preview.entries())assert.deepEqual(pos(team+j),spot)
+    }
+  }
+})
 test('a charged bludgeon crosses friendly space, destroys a carrier and forces a timed respawn',()=>{
-  const {s,c,p,run,spawn3}=setup()
+  const {s,c,p,run}=setup()
   const b=weaponOffset(0)
   clearLane(s)
   s.set([-23,0,16,0,0,0],b)
@@ -462,6 +494,8 @@ test('a charged bludgeon crosses friendly space, destroys a carrier and forces a
   for(let tick=0;tick<130&&!s[respawn+3];tick++)run()
   assert.equal(s[respawn+1],0)
   assert.equal(s[respawn+3],4*250)
+  const spawn3=s.slice(spawnOffset(3),spawnOffset(3)+3)
+  assert.ok(Math.abs(spawn3[1])>10)
   assert.equal(s[killer+3],0)
   assert.equal(s[3],-1)
   assert.ok(s[b+7]>0)

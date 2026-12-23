@@ -48,10 +48,7 @@ export function room(core){
     seats[slot]=seat
     order.push(seat)
     reset(seat)
-    if(phase==='live'){
-      core.arena_set_external(slot,1)
-      core.arena_recover(slot)
-    }
+    if(phase==='live')core.arena_join(slot)
     roster()
     if(phase==='live')publish()
     return seat

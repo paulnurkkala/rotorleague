@@ -11,7 +11,9 @@ constexpr int duration=300*250;
 Match game;
 unsigned external;
 int teamSize=3;
-bool practice, goldAtFloor, icingCredited;
+enum Mode { MatchPlay, TestFlight, Drill };
+Mode mode;
+bool goldAtFloor, icingCredited;
 int immune, thrower, lock, lastCarrier;
 constexpr int exchangeTicks=125, flickCooldown=70;
 int previousHolder,exchangeTick;
@@ -37,6 +39,7 @@ bool tangled[6][6];
 Vec cameraUp[6],spin;
 float plannedCharge;
 int entered[6];
+Vec wings[2][2];
 int openingPickup[6],openingCharge[6];
 int shooter,assistant;
 bool onTarget;
@@ -140,6 +143,30 @@ void spawn(int i){
   game.knockoutCount[i]=0;
   game.killer[i]=weaponTarget[i]=-1;
 }
+// Reserve a wing at impact so the preview and the eventual return agree.
+// If both wings are occupied, stagger a third return down the same sideline.
+void reserveWing(int i){
+  if(mode!=MatchPlay)return;
+  const int preferred=pick(0,1)<.5f?0:1;
+  float best=-1;
+  for(int n=0;n<4;n++){
+    const int wing=(preferred+n)%2;
+    Vec spot=wings[i/3][wing];
+    if(n>=2)spot.x-=sign(i)*4;
+    float clearance=4;
+    for(int j=0;j<6;j++){
+      if(i==j||game.respawn[j]<0)continue;
+      const Vec other=game.respawn[j]?game.starts[j]:game.pilots[j].pos;
+      clearance=minf(clearance,length(spot-other));
+    }
+    if(clearance<=best)continue;
+    best=clearance;
+    game.starts[i]=spot;
+    game.lane[i]=wing?1:-1;
+    openingPickup[i]=i/3*2+wing;
+    if(best>=4)break;
+  }
+}
 void kickoff(){
   planAttack(0);planAttack(1);
   float lane=pick(-2.5f,2.5f);
@@ -154,6 +181,7 @@ void kickoff(){
       float side=sign(i);
       game.starts[i]={-side*((role?28.f:23.f)+pick(-1.6f,1.6f)),
         lane+side*role*15+pick(-1,1)*(role?1.9f:.55f),game.goalZ};
+      if(role)wings[team/3][role>0]=game.starts[i];
       openingPickup[i]=role?team/3*2+(role>0):-1;
       spawn(i);
       // Keep the vacant wing's bludgeon in play. Its seat cannot fly,
@@ -421,7 +449,7 @@ void score(int team){
     onTarget=false;
     return;
   }
-  if(practice){game.ball={0,0,game.goalZ};game.velocity=spin={};return;}
+  if(mode==TestFlight){game.ball={0,0,game.goalZ};game.velocity=spin={};return;}
   if(team==0)game.blue++;else game.orange++;
   if(shooter>=0&&shooter/3==team){
     game.scorer=shooter;
@@ -523,7 +551,7 @@ void ballStep(){
   Vec center=previous[next]+(hit.pos-previous[next])*first;
   Vec contactPoint=old+(game.ball-old)*first;
   Vec normal=unit(contactPoint-center);
-  if((practice||game.kickoffAge>750)&&held(next)<0&&dot(normal,game.facing[next])>=-.08f){
+  if((mode==TestFlight||game.kickoffAge>750)&&held(next)<0&&dot(normal,game.facing[next])>=-.08f){
     if(quickReturn(thrower,next))flickLoose(thrower,next);
     else take(next,game.velocity);
     return;
@@ -567,6 +595,7 @@ void destroyPilot(int i,int k,Vec impact,Vec contactPoint){
   }
   if(receiver==i){receiver=-1;passTicks=0;}
   dropWeapon(i);
+  reserveWing(i);
   game.respawn[i]=respawnTicks;
   if(keeper)crease();
   game.killer[i]=weapon(k).shooter;
@@ -1062,7 +1091,7 @@ RL Match* arena_reset_seeded(unsigned mask,unsigned seed){
   return arena_reset_teams(mask,seed,3);
 }
 RL Match* arena_reset_teams(unsigned mask,unsigned seed,int pilotsPerTeam){
-  practice=false;
+  mode=MatchPlay;
   teamSize=pilotsPerTeam==2?2:3;
   arena_set_bot_aim(1);
   rng=seed;
@@ -1083,20 +1112,40 @@ RL void arena_set_map(int id){
   game.mapId=id==1;
   if(game.mapId)buildFoundry();
 }
+RL Match* arena_reset_drill(){
+  arena_reset(63);
+  mode=Drill;
+  game.countdown=0;
+  game.kickoffAge=1500;
+  return &game;
+}
 RL Match* arena_test_flight(){
   arena_reset(1);
-  practice=true;
+  mode=TestFlight;
   game.countdown=0;
   game.starts[0]={-23,0,game.goalZ};
   spawn(0);
   for(int i=1;i<6;i++)game.respawn[i]=-1;
   return &game;
 }
-RL void arena_recover(int slot){
-  if(slot<0||slot>=6||game.restart||game.countdown||game.winner>=0||unavailable(slot)||game.bump[slot])return;
+static void recover(int slot,bool joining){
+  if(slot<0||slot>=6||game.restart||game.countdown||game.winner>=0||game.respawn[slot])return;
+  const float stun=game.stun[slot],bump=game.bump[slot],basher=game.basher[slot];
+  if(!joining&&(stun||bump))return;
   dropWeapon(slot);
   if(game.owner==slot){game.owner=previousHolder=-1;thrower=slot;lock=100;spin={};assistant=-1;}
+  reserveWing(slot);
   spawn(slot);
+  if(goalie(slot))crease();
+  // A pilot taking over a stunned bot still starts on a wing and serves
+  // the remaining penalty. A demo already has its own reserved return.
+  if(stun){game.stun[slot]=stun;game.basher[slot]=basher;}
+  game.bump[slot]=bump;
+}
+RL void arena_recover(int slot){recover(slot,false);}
+RL void arena_join(int slot){
+  arena_set_external(slot,1);
+  recover(slot,true);
 }
 RL void arena_step(){
   if(game.winner>=0)return;
@@ -1107,7 +1156,7 @@ RL void arena_step(){
   }
   game.tick++;
   game.kickoffAge++;
-  if(!practice)game.remaining=maxf(0,duration-game.tick)*dt;
+  if(mode!=TestFlight)game.remaining=maxf(0,duration-game.tick)*dt;
   if(immune)immune--;
   if(passTicks)passTicks--;
   if(lock)lock--;
@@ -1153,7 +1202,7 @@ RL void arena_step(){
   ballStep();
   if(!game.restart)for(int k=0;k<6;k++)bludgeonStep(k,oldBall);
   for(int i=0;i<6;i++)previous[i]=game.pilots[i].pos;
-  if(practice||game.tick<duration)return;
+  if(mode==TestFlight||game.tick<duration)return;
   goldAtFloor|=game.ball.z<=radius;
   if(!game.restart&&(game.overtime||!goldAtFloor))return;
   if(game.blue!=game.orange)game.winner=game.blue>game.orange?0:1;

@@ -133,7 +133,6 @@ test('both clients see the four-second demo and the same return to spawn',()=>{
   s[respawn+1]=s[respawn+4]=-1
   s.set([12,0,16],62)
   s.set([11,0,16,90,0,0,-1,500,0],weaponOffset(0))
-  const start=s.slice(spawnOffset(3),spawnOffset(3)+3)
   const step=(ms,remaining)=>{
     while(ms>0){
       const dt=Math.min(ms,80)
@@ -143,11 +142,45 @@ test('both clients see the four-second demo and the same return to spawn',()=>{
     for(const pilot of [blue,orange])assert.equal(pilot.ws.packet[respawn+3],remaining)
   }
   step(4,1000)
+  const start=orange.ws.packet.slice(spawnOffset(3),spawnOffset(3)+3)
+  assert.ok(Math.abs(start[1])>10)
   step(3000,250)
   match.message(orange,{type:'recover'},now)
   step(996,1)
   step(4,0)
   for(const pilot of [blue,orange])assert.deepEqual(pilot.ws.packet.slice(62,65),start)
+})
+test('mid-play joins use a wing and preserve pending stuns and demos',()=>{
+  const match=room(new WebAssembly.Instance(wasm).exports),s=match.world
+  const join=name=>match.join(peer(),name,{
+    reset(){},advance(){},facing:[1,0,0],cameraUp:[0,0,1],body:{quat:[1,0,0,0],motorOmega:[0]}
+  },.3,3)
+  const captain=join('Blue')
+  match.message(captain,{type:'start'},0)
+  s[countdown]=0
+  s.set([0,0,12],62)
+  s[107]=80
+  s[113]=0
+  const rival=join('Orange')
+  const ally=join('Wing')
+  for(const {slot,ws} of [rival,ally]){
+    const k=20+slot*14
+    assert.ok(Math.abs(ws.packet[k+1])>10)
+    assert.deepEqual(ws.packet.slice(k,k+3),s.slice(spawnOffset(slot),spawnOffset(slot)+3))
+  }
+  assert.equal(s[107],80)
+  assert.equal(s[113],0)
+  match.leave(rival)
+  s[107]=0
+  s.set([12,0,16],62)
+  s.set([11,0,16,90,0,0,-1,500,0],weaponOffset(0))
+  match.step(4)
+  const preview=s.slice(spawnOffset(3),spawnOffset(3)+3)
+  match.step(84)
+  const replacement=join('Replacement')
+  assert.equal(replacement.slot,3)
+  assert.equal(replacement.ws.packet[respawn+3],respawnTicks-20)
+  assert.deepEqual(replacement.ws.packet.slice(spawnOffset(3),spawnOffset(3)+3),preview)
 })
 test('orange pilots receive personal knockout feedback on blue opponents',()=>{
   const s=new Float32Array(worldSize)

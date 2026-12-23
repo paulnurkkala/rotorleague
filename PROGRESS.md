@@ -162,3 +162,9 @@ Todo suite project: https://todo.thob.io/#/p/rotor-league (slug `rotor-league`).
 - Both 27 m diameter creases now extend from floor to roof. Altitude no longer changes goalie priority or hides the nearby keeper sight. The floor markings and translucent boundaries follow the playable part of each cylinder.
 - Outer stations now stage and refill 10 m in front of each goal line, with both midfield pickups unchanged. Knockouts cost four live seconds or until the next kickoff. Kickoff timing stays at three seconds.
 - 91 tests passed, including both room clients counting down to the same spawn. Chrome verified both colored fields, the role at 0.6 and 47.4 m, the lateral exit and the countdown at 4.0 and 1.0 seconds. Bundle with the side spawn update for dev.
+
+## 2026-12-22 23:14 EST — Wing spawns during live play
+
+- Reserve a wing for each demo as soon as the hit lands. Avoid occupied and reserved spots, with a 4 m stagger if both sides are full. Live joins and recoveries use the same wings. Joining a stunned or knocked-out seat keeps its remaining penalty. Every kickoff still gets a center. Training has a dedicated reset so scripted starts and Test Flight stay intact.
+- All 93 tests passed. Chrome verified a center pilot's countdown and exact wing return, both training modes and retries. The optional Zig native build hit unresolved macOS symbols including _bzero. Built the same shared library and passed the native match check with Apple Clang. The regular Zig WebAssembly build passed.
+- Activated wings01 on idle dev with the crease, bludgeon and demo changes. Verified browser assets and the running room files. The downloaded simulation passed eight combinations of teams, maps and team sizes through a high goalie demo, wing preview, return, join, recovery and center kickoff after scoring. Stable unchanged. Next check spacing with human pilots during a crowded playtest.

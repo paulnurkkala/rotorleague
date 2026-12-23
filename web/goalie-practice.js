@@ -1,4 +1,4 @@
-import {countdown,kickoffAge,respawn,spawnOffset,statsOffset,weaponCount,weaponOffset} from './match.js'
+import {respawn,spawnOffset,statsOffset,weaponCount,weaponOffset} from './match.js'
 
 // Each route lists release stations in pass order, then a landing point
 // relative to goal center. All distances are in the arena's metre coordinates.
@@ -135,9 +135,7 @@ export function goaliePractice(core,s,resetFlight,level=1,draw=deck(level-1)){
   function next(repeat=false){
     if(!repeat){current=draw();stats.round++}
     const {play,mirror,level}=current
-    core.arena_reset(63)
-    s[countdown]=0
-    s[kickoffAge]=1500
+    core.arena_reset_drill()
     s.set([-47,0,16],spawnOffset(0))
     core.arena_recover(0)
     resetFlight()

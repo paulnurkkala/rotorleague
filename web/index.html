@@ -37,6 +37,7 @@
 </select></label></div>
 <div class="actions"><button class="primary" id="lan" disabled>LAN lobby <svg viewBox="0 0 24 24"><path d="m5 4 8 8-8 8m8-16 8 8-8 8"/></svg></button>
 <button class="secondary" id="start" disabled>Solo match</button>
+<button class="secondary" id="goaliePractice" disabled>Goalie practice</button>
 <button class="secondary" id="testFlight" disabled>Test flight</button>
 <button class="secondary" id="controls"><svg viewBox="0 0 24 24"><path d="M3 8h4m5 0h9M3 16h10m5 0h3"/><circle cx="9.5" cy="8" r="2.5"/><circle cx="15.5" cy="16" r="2.5"/></svg>Controls</button></div>
 <small id="testNote" hidden>DEV · Playtime, score and gameplay stats are recorded, including guest solo.</small>
@@ -45,6 +46,26 @@
 <footer><button class="link" id="showKeys">? Hotkeys</button><button class="link" id="changes">Changelog</button><button class="link report">Feedback</button><div class="row"><svg viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0q0 5-7 12-7-7-7-12Z"/><circle cx="12" cy="10" r="2.3"/></svg> <span id="homeMap">SUMMIT ARENA</span></div>
 <div class="row spec"><i></i>7″ PRO SPEC <i></i>6S <i></i>13K RPM</div></footer>
 </main>
+<dialog id="drillSetup" aria-labelledby="drillTitle">
+  <form id="drillForm">
+    <div class="kicker"><span></span> SUMMIT ARENA &nbsp; / &nbsp; SOLO</div>
+    <h2 id="drillTitle">Goalie <em>practice</em></h2>
+    <p>Defend the blue ring. Dodge violet shots and face gold to catch it. Move your blue dot toward the gold target on the ring. You start each play back in goal.</p>
+    <fieldset>
+      <legend>Starting level</legend>
+      <label><input type="radio" name="level" value="1" checked><b>01 &nbsp; Warm-up</b><span>Direct shots</span></label>
+      <label><input type="radio" name="level" value="2"><b>02 &nbsp; Angles</b><span>Cuts, fakes and banks</span></label>
+      <label><input type="radio" name="level" value="3"><b>03 &nbsp; Passing</b><span>Crosses and relays</span></label>
+      <label><input type="radio" name="level" value="4"><b>04 &nbsp; Pressure</b><span>Bludgeon attacks</span></label>
+      <label><input type="radio" name="level" value="5"><b>05 &nbsp; Overdrive</b><span>Fast combinations</span></label>
+    </fieldset>
+    <p>10 shuffled plays per level. After level 5, keep practicing at full speed. Press T to retry a play or Esc to pause.</p>
+    <div class="soloActions">
+      <button type="button" id="drillBack" class="link">Back</button>
+      <button class="primary" id="drillStart">Start practice</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="solo" aria-labelledby="soloTitle">
   <form id="soloForm">
     <div class="kicker"><span></span> SOLO MATCH</div>
@@ -78,6 +99,7 @@
 <dt>Yaw</dt><dd>Q E</dd>
 <dt>Climb / descend</dt><dd>Shift / Ctrl</dd>
 <dt>Charge and release</dt><dd>Hold Space</dd>
+<dt>Retry goalie play</dt><dd>T</dd>
 <dt>Recover</dt><dd>R</dd>
 <dt>Camera tilt</dt><dd>↑ ↓</dd>
 <dt>Field of view</dt><dd>← narrower / → wider</dd>
@@ -92,6 +114,8 @@
 <dialog id="history" aria-label="Changelog">
 <form method="dialog"><button class="close icon" aria-label="Close">×</button></form>
 <h2>Change<em>log</em></h2>
+<h3>Dec 22 · Goalie practice</h3>
+<p>Defend against 50 shuffled plays over five levels. Read passes, stop bank shots and dodge incoming bludgeons. Press T to try the same play again.</p>
 <h3>Dec 22 · Defensive goalies and stronger bludgeons</h3>
 <p>Only defenders can become goalie in their own crease. If a teammate has the goal covered, the keeper bot moves upfield. Bludgeon aim assist now nudges shots 20% toward the predicted target, up to about 4° at release.</p>
 <h3>Dec 22 · Solo arena selection</h3>
@@ -257,7 +281,7 @@
     </div>
   </div>
   <p id="tip"></p><button class="link report">Feedback</button>
-  <div class="pause-actions"><button class="primary" id="resume">Resume</button><button class="secondary" id="quit">Main menu</button></div>
+  <div class="pause-actions"><button class="primary" id="resume">Resume</button><button class="secondary" id="repeatDrill" hidden>Retry play</button><button class="secondary" id="quit">Main menu</button></div>
 </dialog>
 <script type="module" src="app.js"></script>
 </body></html>

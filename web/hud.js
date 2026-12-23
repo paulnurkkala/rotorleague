@@ -135,24 +135,26 @@ export function hud(canvas,camera,data){
       text(label+' '+Math.round(dist)+'m',labelX,labelY,col)
     }
   }
+  let crossing=data.drill?.crossing
   if(!state[4]&&!state[respawn+me])for(const aim of data.aims||[]){
     drawAim(c,camera,w,h,aim,me)
-    // Viewed from the defending goal looking downfield. This stays fixed
-    // relative to the ring even when the pilot banks or looks away.
-    if((aim.i<3)!==(me<3)&&aim.crossing&&Math.hypot(p[0]+side*state[17],p[1],p[2]-state[18])<16){
-      c.save()
-      const R=Math.min(51,h*.074),scale=R/state[19]
-      c.translate(R+30,h-R-80)
-      dot(0,0,R+7,'#0b1221e6')
-      dot(0,0,R,team[myTeam],true)
-      const dx=side*p[1]*scale,dy=(state[18]-p[2])*scale
-      const k=Math.max(1,Math.hypot(dx,dy)/R)
-      const tx=side*aim.crossing[1]*scale,ty=(state[18]-aim.crossing[2])*scale
-      dot(tx,ty,scale*1.35,yellow,true)
-      dot(tx,ty,3,yellow)
-      dot(dx/k,dy/k,5,team[myTeam])
-      c.restore()
-    }
+    if((aim.i<3)!==(me<3)&&aim.crossing)crossing=aim.crossing
+  }
+  // Practice keeps the release prediction visible while gold is in flight.
+  // Viewed from the goal looking downfield, independent of pilot bank.
+  if(crossing&&Math.hypot(p[0]+side*state[17],p[1],p[2]-state[18])<16){
+    c.save()
+    const R=Math.min(51,h*.074),scale=R/state[19]
+    c.translate(R+30,h-R-80)
+    dot(0,0,R+7,'#0b1221e6')
+    dot(0,0,R,team[myTeam],true)
+    const dx=side*p[1]*scale,dy=(state[18]-p[2])*scale
+    const k=Math.max(1,Math.hypot(dx,dy)/R)
+    const tx=side*crossing[1]*scale,ty=(state[18]-crossing[2])*scale
+    dot(tx,ty,scale*1.35,yellow,true)
+    dot(tx,ty,3,yellow)
+    dot(dx/k,dy/k,5,team[myTeam])
+    c.restore()
   }
   if(owner!==me)marker(state.slice(8,11),'BALL',yellow,true)
   for(let i=0;i<weaponCount;i++){
@@ -258,6 +260,32 @@ export function hud(canvas,camera,data){
     c.fillStyle=ink;c.fillRect(x-width/2,top,5,46)
     c.fillText(data.award,x,top+23,width-20)
     c.restore()
+  }
+  if(data.drill){
+    const d=data.drill
+    const width=Math.min(420,w-24),top=14
+    c.save()
+    c.fillStyle='#091325ec'
+    c.fillRect(x-width/2,top,width,61)
+    text('LV '+d.level+'   /   '+d.name.toUpperCase()+'   /   PLAY '+d.round,x,top+18,'#d0ff33','bold 19px Cond')
+    text(d.stops+' STOP'+(d.stops===1?'':'S')+'    '+d.goals+' GOAL'+(d.goals===1?'':'S')+'    '+d.knockouts+' KO    '+d.streak+' STREAK',x,top+42,'#ecf2ff','500 '+(w<460?11:13)+'px Mono')
+    if(d.result){
+      const win=d.result==='SAVE'||d.result==='INTERCEPTION'
+      const color=win?'#d0ff33':d.result==='KNOCKOUT'?'#ed97ff':'#ff805b'
+      const y=h*.38
+      c.fillStyle='#091325ed';c.fillRect(x-width/2,y-40,width,84)
+      text(d.result,x,y-9,color,'italic 900 '+Math.min(36,w*.07)+'px Race')
+      text('NEXT PLAY    /    T TO RETRY',x,y+22,'white','500 13px Mono')
+      c.fillStyle=color;c.fillRect(x-width/2,y+41,width*d.rest/340,3)
+    }else{
+      if(d.threat&&state[weaponOffset(0)+6]===5)text('BLUDGEON INBOUND',x,95,'#ffb0ff','bold 20px Cond')
+      if(owner!==me&&!armed){
+        c.fillStyle='#091325db';c.fillRect(x-147,h-49,294,34)
+        text('R RECENTER   ·   T RETRY   ·   ESC PAUSE',x,h-32,'#e0e7f7','500 11px Mono')
+      }
+    }
+    c.restore()
+    return
   }
   if(data.practice)return
   if(state[respawn+me]){

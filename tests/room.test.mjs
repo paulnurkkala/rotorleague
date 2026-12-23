@@ -27,7 +27,9 @@ test('shared room handles teams, synchronized flight, a goal, results, departure
   assert.equal(a.ws.status.sources[3],'USB radio')
   assert.equal(a.slot,0)
   assert.equal(b.slot,3)
-  let t=performance.now()
+  // Exact 4 ms tick assertions need an integer origin. A fractional clock
+  // can round an 80 ms jump down just before the catch-up clamp.
+  let t=Math.ceil(performance.now())
   match.message(b,{type:'start'},t)
   assert.equal(match.phase,'lobby')
   match.message(a,{type:'start'},t)

@@ -40,6 +40,14 @@ Open [localhost](http://127.0.0.1:5173). Set the PORT environment variable befor
 
 Setup downloads Zig 0.13.0 to .tools and a [pinned FPVsim checkout](https://github.com/protocol113/FPVsim/tree/913b5eebfc1a7bdfc7b37396b7067ea1f25b98e2) to .upstream. The build bundles the required flight modules locally. The firmware, dependencies, compilers, generated web files and native binaries stay outside version control.
 
+## Goalie practice
+
+Start on any of five levels. Summit Arena keeps the shot lanes open without changing your saved map. Each level draws ten shuffled plays, randomly mirrored, before advancing. Level five reshuffles indefinitely. The 50 plays include direct finishes, cuts, fakes, banks, passing combinations and armed attackers. The bots follow scripted routes and use the match physics for throws and catches.
+
+Fly toward the gold mark on the small ring. The blue dot is your position. Catch or intercept gold to build a streak. Goals and bludgeon knockouts break it. Every attempt resets in front of the blue goal. **R** recenters, **T** repeats the current play on the same side, and **Esc** pauses. Completed retries count toward your totals.
+
+Dev records practice separately under `goalie` with elapsed simulation ticks and seven counters in order — play number, level, stops, goals conceded, knockouts suffered, current streak and best streak.
+
 ## Test Flight
 
 Select **Test flight** for untimed flight with gold, six bludgeons and no opponents. Use the same transmitter or keyboard controls as a match. Press **Esc** to pause and tune the simulated Betaflight controller. Adjust each axis's Actual center sensitivity and maximum rate in degrees per second, expo in percent, and P, I and D gains. Throttle midpoint sets the center of the throttle expo curve. Expo at 0% gives a straight line regardless of the midpoint. Acro gives direct stick input. Assisted flight still runs the leveling and climb loops.
@@ -169,6 +177,7 @@ Bots use a reduced acceleration and velocity model with shared possession and co
 - After building, `node scripts/bot-bench.mjs` runs 32 seeded six-bot matches per aim level. Supply a positive match count for a shorter or longer comparison. The report separates charged gold throws from redirects and counts a multi-knockout bludgeon as one successful throw.
 - `node scripts/build.mjs --native` also builds the shared library under build/ and runs a native match check. The first native compilation may take several minutes.
 - With the server running, `node scripts/smoke.mjs` launches headless Edge, exercises keyboard play, checks a synthetic USB controller and saves screenshots under build/. Set BROWSER to chrome to use an installed Chrome instead. Match PORT to the running server.
+- `node scripts/goalie-smoke.mjs` checks keeper practice passes, retries, automatic progression and returning to solo.
 - `node scripts/tune-smoke.mjs` tests free flight, saving and discarding a tune, persistence on reload, and returning to a timed solo match.
 - `node scripts/replay-smoke.mjs` runs a browser-only scoring fixture through the actual match and replay code. It checks camera selection, scrubbing, frozen match time, overtime, goal history, rematch and disabling automatic playback.
 

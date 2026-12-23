@@ -41,7 +41,7 @@ export function playtest(file){
         return end(204)
       }
       const {run,mode,kind,tick,blue,orange,stats}=d
-      if(!/^[a-f0-9-]{36}$/.test(run)||!['solo','practice','online'].includes(mode)||
+      if(!/^[a-f0-9-]{36}$/.test(run)||!['solo','practice','goalie','online'].includes(mode)||
          !['start','sample','end'].includes(kind)||!Array.isArray(stats)||stats.length!==7||
          ![tick,blue,orange,...stats].every(v=>Number.isSafeInteger(v)&&v>=0&&v<=1e7))return end(400)
       const id=identify(req)

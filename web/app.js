@@ -52,7 +52,7 @@ const worker=new Worker('./worker.js',{type:'module'})
 let frame,soloFrame,mode='menu',ready=false,cage
 let sound=true,audio,motor,gain,shots,stadium,lastInput=''
 let wasRecover=false,wasPause=false,lastSent=0
-let practice=false
+let practice=false,drillLevel=0
 const editor=tuner({apply:tuning=>send('tune',{tuning}),resume:play,exit:home})
 const netReplay=new NetworkReplay()
 const lan=multiplayer({
@@ -161,7 +161,7 @@ function init(){
   restartAt=0
   replays.reset()
   $('notice').textContent='Initializing flight controller…'
-  $('testFlight').disabled=$('lan').disabled=$('start').disabled=true
+  $('goaliePractice').disabled=$('testFlight').disabled=$('lan').disabled=$('start').disabled=true
   $('controls').disabled=true
   $('homeMap').textContent=map.selectedOptions[0].text.toUpperCase()
   map.disabled=teamSize.disabled=true
@@ -181,7 +181,7 @@ worker.onmessage=({data})=>{
     buildings=foundry(scene,data.blocks)
     init()
   }else if(data.ready){
-    $('testFlight').disabled=map.disabled=teamSize.disabled=false
+    $('goaliePractice').disabled=$('testFlight').disabled=map.disabled=teamSize.disabled=false
     ready=true;$('lan').disabled=$('start').disabled=false;$('controls').disabled=false
     $('notice').textContent=''
     if(playWhenReady){playWhenReady=false;play()}
@@ -191,6 +191,19 @@ worker.onmessage=({data})=>{
   }
 }
 function receive(data,sharedGoal=false){
+    if(data.drill){
+      if(mode==='play'&&sound){
+        if(data.drill.result){
+          if(!frame?.drill?.result){
+            shots.stop()
+            tone(['SAVE','INTERCEPTION'].includes(data.drill.result)?760:105,.28)
+          }
+        }else if(frame?.drill&&data.world[0]>=frame.world[0])shots.update(data.world,frame.world,camera,0)
+        else tone(350,.15)
+      }
+      frame=data
+      return
+    }
     if(mode==='play'&&frame&&data.world[iceTick]>0&&data.world[iceTick]!==frame.world[iceTick]){
       const who=data.world[icePilot]
       award={text:who===(data.me??0)?'ICING  +10  ·  NO GOAL':'ICING  ·  '+names[who]+'  ·  PLAY ON',until:performance.now()+2400}
@@ -240,7 +253,7 @@ function play(){
     return
   }
   begin(input)
-  send('play',{input,practice,botAim:Number(botAim.value)})
+  send('play',{input,practice,drillLevel,botAim:Number(botAim.value)})
 }
 let session
 function record(kind){
@@ -248,6 +261,13 @@ function record(kind){
   const s=frame?.world,k=statsOffset(frame?.me??0)
   const data={...session,kind,tick:s?.[0]??0,blue:s?.[1]??0,orange:s?.[2]??0,
     stats:s?Array.from(s.slice(k,k+7)):Array(7).fill(0)}
+  if(session.mode==='goalie'){
+    const d=frame?.drill
+    data.tick=d?.ticks??0
+    data.blue=d?.stops??0
+    data.orange=d?.goals??0
+    data.stats=d?[d.round,d.level,d.stops,d.goals,d.knockouts,d.streak,d.best]:Array(7).fill(0)
+  }
   fetch('/events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),keepalive:true}).catch(()=>{})
   if(kind==='end')session=null
 }
@@ -257,7 +277,7 @@ if(online){
 }
 function begin(input){
   if(online&&!session){
-    session={run:crypto.randomUUID(),mode:lan.playing?'online':practice?'practice':'solo'}
+    session={run:crypto.randomUUID(),mode:lan.playing?'online':drillLevel?'goalie':practice?'practice':'solo'}
     record('start')
   }
   enableAudio()
@@ -283,6 +303,19 @@ function pause(ended=false){
     editor.open()
     return
   }
+  if(drillLevel){
+    const d=frame?.drill
+    shots?.stop()
+    $('result').textContent='Goalie practice'
+    $('summary').textContent=d?'Level '+d.level+' · '+d.name+'   /   '+d.stops+' stops · '+d.goals+' goals · '+d.knockouts+' knockouts · Best streak '+d.best:'Preparing drill…'
+    $('tip').textContent='Face gold to catch it. Dodge violet, then get back in front of the shot. Press T to retry this play or R to recenter.'
+    $('resume').textContent='Resume'
+    $('repeatDrill').hidden=false
+    document.querySelector('.replay-options').hidden=true
+    $('pause').showModal()
+    clearKeys()
+    return
+  }
   standings($('summary'))
   shots?.stop()
   $('result').textContent=ended?(frame.world[5]?'Orange wins':'Blue wins'):'Paused'
@@ -303,6 +336,9 @@ function home(){
   record('end')
   if(lan.active){lan.close();return}
   practice=false
+  drillLevel=0
+  $('repeatDrill').hidden=true
+  document.querySelector('.replay-options').hidden=false
   $('pause').close();$('home').hidden=false;$('hud').hidden=true
   mode='menu';init()
 }
@@ -333,6 +369,16 @@ soloForm.onsubmit=e=>{
   map.value=soloArenas.value
   map.onchange()
 }
+$('goaliePractice').onclick=()=>$('drillSetup').showModal()
+$('drillBack').onclick=()=>$('drillSetup').close()
+$('drillForm').onsubmit=e=>{
+  e.preventDefault()
+  $('drillSetup').close()
+  drillLevel=Number($('drillForm').elements.level.value)
+  play()
+  if(mode!=='play')drillLevel=0
+}
+$('repeatDrill').onclick=()=>{send('repeat');play()}
 $('testFlight').onclick=()=>{
   practice=true
   play()
@@ -350,7 +396,7 @@ configure(init)
 $('changes').onclick=()=>{$('history').showModal();$('history').scrollTop=0}
 let reportContext
 for(const button of document.querySelectorAll('.report'))button.onclick=()=>{
-  const modeName=mode==='menu'?'Menu':practice?'Practice':lan.playing?(online?'Online':'LAN'):'Solo'
+  const modeName=mode==='menu'?'Menu':drillLevel?'Goalie':practice?'Practice':lan.playing?(online?'Online':'LAN'):'Solo'
   reportContext={mode:modeName,tick:modeName==='Menu'?0:frame?.world[0]??0}
   $('sent').textContent=''
   $('feedback').showModal()
@@ -424,7 +470,7 @@ window.addEventListener('keydown',e=>{
   if(mode!=='play')return
   e.preventDefault()
   if(e.code==='Tab'){
-    if(practice)return
+    if(practice||drillLevel)return
     $('board').hidden=false
     return
   }
@@ -448,6 +494,7 @@ window.addEventListener('keydown',e=>{
     poll()
     return
   }
+  if(e.code==='KeyT'&&drillLevel){send('repeat');return}
   if(e.code==='KeyR'){send('recover');return}
   key(e.code,true);poll()
 })

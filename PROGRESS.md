@@ -99,3 +99,9 @@ Todo suite project: https://todo.thob.io/#/p/rotor-league (slug `rotor-league`).
 - Only defenders can claim or inherit goalie status. In 3v3 a bot assigned to goal trades field roles with a teammate who takes the crease. Active ball challenges still have priority. Human bludgeon lead increased to 20% at release with roughly 4° maximum correction, keeping the same targeting cone and post-release flight.
 - Added tests for both goals, inheritance, normal attacker reach, keeper rotation and return on both maps and the stronger seeker. Separated setup teleports from ball presentation in the shooting drill so the defender cannot collide with gold while being placed.
 - 67 tests passed. Checked both arenas in Test Flight, doubles and triples, plus a two-seed benchmark per difficulty. Activated defenders01 on idle dev and verified browser WASM and service directory. Stable unchanged. Next check how the stronger lead feels against real pilots.
+
+## 2026-12-22 22:16 EST — Goalie practice
+
+- Added a guest solo mode on Summit with five starting levels, ten shuffled plays each, random mirroring, repeated final tier, automatic resets and same-play retry. Nineteen plays use passes and fourteen have a live bludgeon attacker. The practice HUD keeps the predicted target visible after release. Dev analytics separate drill sessions from matches.
+- All 70 tests passed including 100 mirrored open-net simulations, pass and bank checks, live catches, knockouts and retries. Made the room test clock start on a whole millisecond after reproducing float rounding at the 80 ms catch-up boundary. No production timing change.
+- Deployed goaliedrills01 to idle dev. Verified public bundles, level four, knockout, pause and recovery in Chrome. Local Chrome checked passes, retries and return to Foundry. No physical radio verification.

@@ -177,9 +177,9 @@ footer{bottom:3vh}.spec i{width:2px;height:2px}main{background:linear-gradient(#
 #lobby h2{margin:18px 0 24px;font-size:54px}
 #joinForm label,.invite>span{color:#a9b8cf;text-transform:uppercase;letter-spacing:1.5px;font:500 12px Mono}
 .join-row{display:flex;align-items:center;gap:10px;margin-top:8px}
-#callsign,#address{flex:1;min-width:0;font:500 16px Mono}
-#callsign{height:51px;background:#070e19;border:1px solid #50617d;padding:0 12px}
-#callsign:focus{outline:1px solid var(--acid)}
+#hostIp,#callsign,#address{flex:1;min-width:0;font:500 16px Mono}
+#hostIp,#callsign{height:51px;background:#070e19;border:1px solid #50617d;padding:0 12px}
+#hostIp:focus,#callsign:focus{outline:1px solid var(--acid)}
 #join{width:auto;padding-inline:20px;margin:0;font-size:18px}
 #inputCheck{margin:0 0 16px;padding:6px 14px 12px;background:#ffffff09;border-left:3px solid var(--acid);font:500 16px/1.3 Cond;color:#bccbe0}
 #inputCheck .row{justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -241,3 +241,13 @@ footer{bottom:3vh}.spec i{width:2px;height:2px}main{background:linear-gradient(#
 }
 @media(min-width:751px) and (max-width:1150px){
   .actions{gap:8px}.actions button{padding:0 1em;gap:10px}
+
+#history,#feedback{width:min(540px,94vw);max-height:80vh;overflow:auto}
+#history h3{color:var(--acid);margin-top:24px}
+#history p,#feedback p,#direct p{line-height:1.45;color:#c7d3e4;font-size:15px}
+#direct{margin-bottom:16px}
+#direct summary{color:var(--acid);cursor:pointer}
+#feedback textarea,#author{min-width:0;width:100%;padding:12px;background:#091423;color:white;border:1px solid #536075;font:600 16px Space}
+#feedback textarea{margin-top:16px;resize:vertical}
+@media(max-width:800px){footer .row{display:none}}
+@media(max-height:540px){footer{display:flex;bottom:0;border:0;padding:0}footer .row{display:none}}

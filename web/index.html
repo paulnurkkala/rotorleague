@@ -40,9 +40,36 @@
 <button class="secondary" id="controls"><svg viewBox="0 0 24 24"><path d="M3 8h4m5 0h9M3 16h10m5 0h3"/><circle cx="9.5" cy="8" r="2.5"/><circle cx="15.5" cy="16" r="2.5"/></svg>Controls</button></div>
 <p id="notice">Initializing flight controller…</p>
 </section>
-<footer><div class="row"><svg viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0q0 5-7 12-7-7-7-12Z"/><circle cx="12" cy="10" r="2.3"/></svg> SUMMIT ARENA</div>
+<footer><button class="link" id="changes">Changelog</button><button class="link report">Feedback</button><div class="row"><svg viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0q0 5-7 12-7-7-7-12Z"/><circle cx="12" cy="10" r="2.3"/></svg> SUMMIT ARENA</div>
 <div class="row spec"><i></i>7″ PRO SPEC <i></i>6S <i></i>13K RPM</div></footer>
 </main>
+<dialog id="history" aria-label="Changelog">
+<form method="dialog"><button class="close icon" aria-label="Close">×</button></form>
+<h2>Change<em>log</em></h2>
+<h3>Dec 22 · Creases and kickoffs</h3>
+<p>First into either shield becomes goalie. Double size and catching range, faster acceleration. Press G to toggle goalie tilt or set the angle in Controls.</p>
+<p>Gold rebounds for the first three seconds after GO. Empty drones fly 20% faster horizontally. Watch your spawn point after a knockout.</p>
+<p>Find bludgeons at all four corners and both sides of midfield. Each refills 20 seconds after firing. Try them and gold in Test Flight.</p>
+<p>Watch for one-minute, 30-second and final countdown alerts. At zero, play continues until a goal or floor contact.</p>
+<h3>Dec 22 · LAN setup</h3>
+<p>Enter a host address, check your input and set up a controller before joining. The lobby shows each pilot’s controls. Send feedback from the menu or during a break.</p>
+<h3>Dec 22 · Doubles and tuning</h3>
+<p>Play 2v2 or 3v3, tune your flight controller in Test Flight and fly synchronized kickoffs.</p>
+<h3>Dec 20 · Replays</h3>
+<p>Review solo goals from three cameras. Track assists, saves and knockouts in the standings.</p>
+</dialog>
+<dialog id="feedback" aria-label="Pilot feedback">
+<form method="dialog"><button aria-label="Close" class="close icon">×</button></form>
+<h2>Pilot <em>feedback</em></h2>
+<form id="reportForm">
+<div class="row"><select id="category" aria-label="Category"><option>Idea</option><option>Bug</option><option>Balance</option><option>Other</option></select>
+<input id="author" aria-label="Pilot name (optional)" maxlength="32" placeholder="Pilot name (optional)"></div>
+<textarea required maxlength="1200" rows="6" id="comment" aria-label="Comment" placeholder="What happened? What would you change?"></textarea>
+<p>The game host receives your comment, category, optional name, time, mode and game tick. LAN play continues while you type.</p>
+<button class="primary" id="submitReport">Send feedback</button>
+</form>
+<p role="status" id="sent"></p>
+</dialog>
 <dialog id="lobby" aria-labelledby="lobbyTitle">
   <button id="leaveRoom" class="close icon" aria-label="Leave lobby">×</button>
   <div class="kicker"><span></span> SUMMIT ARENA &nbsp; / &nbsp; <b id="format">3V3</b></div>
@@ -55,6 +82,10 @@
       <button class="link" id="useWizard">Mode 2 wizard</button>
     </div>
   </section>
+  <details id="direct"><summary>Enter a LAN host address</summary>
+    <form class="join-row" id="connectHost"><input id="hostIp" placeholder="192.168.1.47:5177" required aria-label="LAN host address"><button class="link">Open host</button></form>
+    <p>Opens the host’s game in this tab. Check controls again at the new address.</p>
+  </details>
   <form id="joinForm">
     <label for="callsign">Pilot name</label>
     <div class="join-row"><input id="callsign" maxlength="16" placeholder="Enter your name" required autocomplete="off"><button class="primary" id="join">Join lobby</button></div>
@@ -116,10 +147,14 @@
 </section>
 </section>
 <label class="angle">Camera tilt<input id="tilt" type="range" min="0" max="60"><output id="angle"></output></label>
+<div class="angle" id="keeperSettings">
+<label><input id="autoTilt" type="checkbox"> Goalie tilt</label>
+<input type="range" id="goalTilt" min="0" max="60" aria-label="Goalie camera tilt"><output id="goalAngle"></output>
+</div>
 <p id="error"></p><button class="primary" id="save">Apply controls</button>
 </dialog>
 <dialog id="tuner" aria-labelledby="tuneTitle">
-  <form id="tuneForm">
+  <button class="link report">Feedback</button><form id="tuneForm">
     <div class="kicker"><span></span> TEST FLIGHT &nbsp; / &nbsp; PAUSED</div>
     <h2 id="tuneTitle">Flight <em>controller</em></h2>
     <div class="step"><span>Betaflight · Actual rates</span><span id="tuneMode"></span></div>
@@ -148,7 +183,7 @@
       <button id="watch">Watch goal</button>
     </div>
   </div>
-  <p id="tip"></p>
+  <p id="tip"></p><button class="link report">Feedback</button>
   <div class="pause-actions"><button class="primary" id="resume">Resume</button><button class="secondary" id="quit">Main menu</button></div>
 </dialog>
 <script type="module" src="app.js"></script>

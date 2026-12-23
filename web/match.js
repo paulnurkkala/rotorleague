@@ -1,5 +1,5 @@
 // Float offsets for the match snapshot shared with core/arena.h.
-export const worldSize=292, respawn=216, killer=222, corner=228, knockoutCount=233
+export const worldSize=326, respawn=216, killer=222, corner=228, knockoutCount=233
 export const countdown=290,overtime=291
 export const lane=281,kickoffAge=287,scorer=288,assister=289
 export const names=['YOU','NOVA','GHOST','VIPER','BLAZE','ECHO']
@@ -11,8 +11,10 @@ export function pilotStats(s,i){
   return {points:s[k],goals:s[k+1],attempts:s[k+2],onTarget:s[k+3],saves:s[k+4],
     knockouts:s[k+5],assists:s[k+6],accuracy:rate(s[k+3],s[k+2]),saveShare:rate(s[k+4],faced)}
 }
-export const weaponCount=5, respawnTicks=750
-export const weaponOffset=k=>146+k*14
+export const weaponCount=6, respawnTicks=750
+export const weaponOffset=k=>k===5?292:146+k*14
+export const spawnOffset=i=>306+3*i
+export const isGoalie=(s,i)=>s[324]===i||s[325]===i
 export function latestKnockout(s,me=0){
   let latest=-1
   for(let i=me<3?3:0,end=i+3;i<end;i++){

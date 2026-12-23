@@ -89,17 +89,18 @@ export async function createFlight(rates=defaults,settings){
     trim=0
   }
   reset()
-  function advance(p,input){
+  function advance(p,input,keeper=false,empty=p[13]===0){
     const {roll,pitch,yaw,throttle,radio,tilt,hold}=input
     const load=p[13]
     const pace=1.2*(1+.15*Math.max(0,1-load))
+    const horizontal=pace*(empty?1.2:1)
     params.mass=frame.params.mass*(1+.18*load)
     for(let k=0;k<3;k++){
       params.bodyDragCdA[k]=frame.params.bodyDragCdA[k]*(1+.85*load)
       params.rotorDragCoeff[k]=frame.params.rotorDragCoeff[k]*(1+.44*load)
       params.inertia[k]=frame.params.inertia[k]*(1+.07*load)
       body.position[k]=p[k]*(k===2?-1:1)
-      body.velocity[k]=p[k+3]*(k===2?-1:1)/pace
+      body.velocity[k]=p[k+3]*(k===2?-1:1)/(k===2?pace:horizontal)
     }
     if(radio&&!input.assisted){
       loop.setRC(pulse(roll),pulse(pitch),pulse(throttle*2-1),pulse(yaw),1800)
@@ -126,8 +127,10 @@ export async function createFlight(rates=defaults,settings){
     const lostLift=body.velocity[2]+p[5]/pace
     if(lostLift>0)body.velocity[2]+=lostLift*.22
     for(let k=0;k<3;k++){
-      p[k]+=(body.position[k]*(k===2?-1:1)-p[k])*pace
-      p[k+3]=body.velocity[k]*(k===2?-1:1)*pace
+      const scale=k===2?pace:horizontal
+      p[k]+=(body.position[k]*(k===2?-1:1)-p[k])*scale
+      const velocity=body.velocity[k]*(k===2?-1:1)*scale
+      p[k+3]+=(velocity-p[k+3])*(keeper?1.25:1)
     }
     ray[0]=Math.cos(tilt)
     ray[2]=-Math.sin(tilt)

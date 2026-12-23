@@ -25,7 +25,7 @@ try{
   await page.keyboard.down('w')
   await page.waitForFunction(()=>frameData.world[20]>-21)
   await page.keyboard.up('w')
-  assert.equal(await page.evaluate(()=>frameData.world[0]),0)
+  assert.equal(await page.evaluate(()=>frameData.world[7]),300)
   await page.screenshot({path:'build/test-flight.jpg'})
   const pause=async()=>{
     await page.keyboard.press('Escape')

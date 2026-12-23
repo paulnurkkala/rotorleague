@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {shotGraphics} from './shot-fx.js'
-import {heldWeapon,weaponCount,weaponOffset,respawn,respawnTicks,killer,knockoutCount,latestKnockout,
+import {isGoalie,heldWeapon,weaponCount,weaponOffset,respawn,respawnTicks,killer,knockoutCount,latestKnockout,
   names,statsOffset,lane,kickoffAge,scorer,assister,countdown,overtime} from './match.js'
 const team=['#55ddff','#ff865c']
 const yellow='#ffdf46'
@@ -76,18 +76,18 @@ export function hud(canvas,camera,data){
     c.beginPath();c.arc(X,Y,r,0,tau)
     if(stroke){c.lineWidth=2;c.strokeStyle=col;c.stroke()}else{c.fillStyle=col;c.fill()}
   }
+  if(isGoalie(state,me)){
+    const tip=data.goalieHint?'GOALIE  /  TILT '+data.goalieHint+'  ·  G TO TOGGLE':'GOALIE  /  2× CATCH'
+    text(tip,x,h*.74,'#d0ff33','bold 19px Cond')
+  }
   if(data.practice){
     c.fillStyle='#091120df'
     c.fillRect(x-150,19,300,51)
     text('TEST FLIGHT',x,35,'#d0ff33','italic 900 23px Race')
     text('ESC  /  FLIGHT CONTROLLER',x,56,'#e2eaff','500 12px Mono')
-    dot(x,y,2.5,'white')
-    dot(x,y,11,'#ffffffaa',true)
-    if(data.showTilt)text('TILT '+Math.round(data.tilt*180/Math.PI)+'°',x,y-50)
     const speed=Math.round(Math.hypot(p[3],p[4],p[5])*3.6)
-    text(speed+' KM/H    '+p[2].toFixed(1)+' M    '+Math.round(data.rpm)+' RPM',x,h-44,'white','500 15px Mono')
-    text('R  /  RECOVER',x,h-21,'#d0ff33','500 11px Mono')
-    return
+    if(owner!==me&&!armed)text(speed+' KM/H    '+p[2].toFixed(1)+' M    '+Math.round(data.rpm)+' RPM',x,h-44,'white','500 15px Mono')
+    if(owner!==me&&!armed)text('R  /  RECOVER',x,h-21,'#d0ff33','500 11px Mono')
   }
   function project(n,e,a){
     v.set(e,a,-n).applyMatrix4(camera.matrixWorldInverse)
@@ -157,7 +157,7 @@ export function hud(canvas,camera,data){
   if(owner!==me)marker(state.slice(8,11),'BALL',yellow,true)
   for(let i=0;i<weaponCount;i++){
     const b=weaponOffset(i)
-    if(state[b+6]>=0)continue
+    if(state[b+6]!==-1)continue
     const [,,,off,X,Y]=project(state[b],state[b+1],state[b+2])
     if(off)continue
     const d=Math.hypot(state[b]-p[0],state[b+1]-p[1],state[b+2]-p[2])
@@ -245,13 +245,14 @@ export function hud(canvas,camera,data){
     c.fillStyle=armed?'#db95ff':yellow;c.fillRect(x-65,y+41,130*p[10],7)
   }
   shotGraphics(c,state,project,w,h,me)
+  if(data.practice)return
   if(state[respawn+me]){
     const age=(respawnTicks-state[respawn+me])/250
-    c.fillStyle='#100624ac';c.fillRect(0,0,w,h)
+    c.fillStyle='#100624ad';c.fillRect(x-165,h*.69-24,330,86)
     c.fillStyle='rgba(255,108,50,'+Math.max(0,1-age*4)+')';c.fillRect(0,0,w,h)
-    text('DESTROYED',x,y-33,'#ff876d','italic 900 50px Race')
-    text('BLUDGEON   /   '+names[state[killer+me]],x,y+11,'#f5caff','bold 21px Cond')
-    text('RESPAWN  '+(state[respawn+me]/250).toFixed(1)+'s',x,y+48,'white','500 16px Mono')
+    text('SPAWN VIEW',x,h*.69,'#ff876d','italic 900 25px Race')
+    text('BLUDGEON   /   '+names[state[killer+me]],x,h*.69+23,'#f5caff','bold 21px Cond')
+    text('RESPAWN  '+(state[respawn+me]/250).toFixed(1)+'s',x,h*.69+45,'white','500 16px Mono')
   }
   const sec=Math.ceil(state[7])
   c.fillStyle='#0b1221df';c.fillRect(x-105,18,210,44)
@@ -261,6 +262,9 @@ export function hud(canvas,camera,data){
     text(state[k+1],X,40,'#10182a','bold 27px Cond')
   }
   text(state[overtime]?'OT':Math.floor(sec/60)+':'+num(sec%60),x,40,sec>10?'white':sec?'#ff8d62':'#d0ff33','bold 25px Cond')
+  if(!state[4]&&!state[countdown]&&sec>0&&(sec===60||sec===59||sec===30||sec===29||sec<=10)){
+    text(sec>30?'1 MINUTE LEFT':sec>10?'30 SECONDS LEFT':sec,x,h*.23,'#ffbd74','italic 900 38px Race')
+  }
   if(!sec&&state[5]<0&&!state[4]&&!state[overtime]){
     text('LAST PLAY',x,82,'#d0ff33','italic 900 23px Race')
   }
@@ -291,9 +295,9 @@ export function hud(canvas,camera,data){
   const speed=Math.hypot(...p.slice(3,6))
   text(Math.round(speed*3.6)+' KM/H',68,h-39,'white','500 15px Mono')
   text('ALT '+p[2].toFixed(1)+' M',w-76,h-39,'white','500 15px Mono')
-  if(state[kickoffAge]<740&&owner!==me&&!armed&&!state[respawn+me]&&w>760){
+  if(state[kickoffAge]<=750&&owner!==me&&!armed&&!state[respawn+me]&&w>760){
     c.fillStyle='#0b1221c9';c.fillRect(x-223,h-55,446,32)
-    const role=state[lane+me]===0?'CENTER   /   RACE FOR GOLD':(state[lane+me]<0?'LEFT':'RIGHT')+' WING   /   VIOLET PICKUP AHEAD'
-    text(role+'   /   TAB STATS',x,h-39,'white','500 12px Mono')
+    const role=state[lane+me]===0?'CENTER   /   RACE FOR GOLD':(state[lane+me]<0?'LEFT':'RIGHT')+' WING   /   CORNER PICKUP'
+    text(state[countdown]?role:'BUMP ONLY  /  CATCH IN '+((750-state[kickoffAge])/250).toFixed(1)+'s',x,h-39,'white','500 12px Mono')
   }
 }

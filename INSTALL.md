@@ -29,7 +29,7 @@ Open [the local lobby](http://127.0.0.1:5177) on the host. Have guests refresh t
 
 ## Joining a friend's match
 
-If somebody is already hosting, ask for the **LAN lobby** link. Open it in a desktop browser on the same network. Check **Your input** before joining. Press a button or move a stick to reveal a controller. Use **Xbox 360 preset** or **Mode 2 wizard**, verify the meters and press **Save & use controller**. For multiple devices, use **Controls** to select one. If controller access is unavailable, try the link in desktop Chrome or Edge, or use the keyboard. The roster shows each pilot’s input source. Leave and rejoin to change it. Then choose **LAN lobby**, enter a unique pilot name and press **Join lobby**. Guests only need the browser.
+If somebody is already hosting, ask for the **LAN lobby** link. Open it in a desktop browser on the same network. If you already have the game open, choose **LAN lobby → Enter a LAN host address** and type the private IPv4 address (default port 5177). Check **Your input** before joining. Press a button or move a stick to reveal a controller. Use **Xbox 360 preset** or **Mode 2 wizard**, verify the meters and press **Save & use controller**. For multiple devices, use **Controls** to select one. If controller access is unavailable, try the link in desktop Chrome or Edge, or use the keyboard. The roster shows each pilot’s input source. Leave and rejoin to change it. Then choose **LAN lobby**, enter a unique pilot name and press **Join lobby**. Guests only need the browser.
 
 ## Set up one host
 
@@ -76,9 +76,9 @@ Setup fetches a pinned FPVsim revision and installs Zig 0.13.0 inside the checko
 
 ### Test Flight and match timing
 
-Choose **Test flight** for an empty arena. Press Esc to pause and open the flight controller. Set center sensitivity, maximum rate, expo and PID gains for roll, pitch and yaw. Set throttle midpoint and throttle expo together. A linear throttle curve ignores midpoint. **Save & fly** applies the settings, restarts the aircraft and saves the tune in this browser for future flights, including LAN. **Resume** or Esc discards edits. Select **Restore defaults** followed by **Save & fly** to reset the tune.
+Choose **Test flight** for an arena with gold and six bludgeons. Press Esc to pause and open the flight controller. Set center sensitivity, maximum rate, expo and PID gains for roll, pitch and yaw. Set throttle midpoint and throttle expo together. A linear throttle curve ignores midpoint. **Save & fly** applies the settings, restarts the aircraft and saves the tune in this browser for future flights, including LAN. **Resume** or Esc discards edits. Select **Restore defaults** followed by **Save & fly** to reset the tune.
 
-Every competitive kickoff freezes all pilots, balls and the game clock for a three-second countdown. At 0:00 the gold ball stays live through passes, catches and deflections until a goal or contact with the cage, floor or ceiling. A tie starts sudden death with a fresh kickoff. The next goal wins.
+Every competitive kickoff freezes all pilots, balls and the game clock for a three-second countdown. At 0:00 the gold ball stays live through passes, catches and deflections until a goal or floor contact. Gold can only be bumped for three seconds after GO. A tie starts sudden death with a fresh kickoff. The next goal wins.
 
 ### Controller check
 

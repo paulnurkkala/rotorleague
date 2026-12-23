@@ -47,7 +47,7 @@ test('kickoff freezes the whole world for 750 ticks at the start and after scori
     for(let n=0;n<500;n++)c.arena_step()
   }
 })
-test('0:00 stays live across a catch and a preview until gold touches the cage',()=>{
+test('0:00 stays live across a catch and a preview until gold touches the floor',()=>{
   for(const wall of [[59.18,16,16,20,0,0],[0,-34.19,15,0,-20,0],[0,0,.81,0,0,-20],[0,0,47.19,0,0,20],[55.9,30.9,16,20,20,0]]){
     const {s,c,run}=setup()
     s[1]=2;s[0]=74999
@@ -59,10 +59,10 @@ test('0:00 stays live across a catch and a preview until gold touches the cage',
     s[3]=-1
     s.set(wall,8)
     run()
-    assert.equal(s[5],0)
+    assert.equal(s[5],wall[2]<1?0:-1)
   }
 })
-test('late scores use the resulting scoreline, with sudden death after a tying goal or tied wall',()=>{
+test('late scores use the resulting scoreline, with sudden death after a tying goal or tied floor',()=>{
   for(const [blue,orange,goal,winner] of [[0,0,true,0],[0,2,true,1],[0,1,true,-1],[0,0,false,-1]]){
     const {s,run}=setup()
     s[0]=74998;s[1]=blue;s[2]=orange
@@ -84,17 +84,17 @@ test('late scores use the resulting scoreline, with sudden death after a tying g
     assert.equal(s[5],1)
   }
 })
-test('test flight keeps the arena bounds without a clock, pickup or opponent',()=>{
+test('test flight keeps the arena bounds with pickups but no match clock or opponent',()=>{
   const {s,c,run,p}=setup()
   c.arena_test_flight()
   p.set([61,0,16,20,0,0])
   run(1000)
   assert.equal(s[countdown],0)
-  assert.equal(s[0],0)
+  assert.equal(s[7],300)
   assert.ok(p[0]<60&&p[3]<0)
-  p.set(s.slice(8,11))
+  s.set([p[0]+1,p[1],p[2],0,0,0],8)
   run()
-  assert.equal(s[3],-1)
+  assert.equal(s[3],0)
   c.arena_recover(0)
   assert.deepEqual([...p.slice(0,3)],[-23,0,16])
 })
@@ -113,14 +113,14 @@ test('doubles keeps one center and one wing per side through goals and disables 
     for(const i of [2,5]){
       assert.equal(s[respawn+i],-1)
       assert.notEqual(s[3],i)
-      for(let k=0;k<5;k++)assert.notEqual(s[weaponOffset(k)+6],i)
+      for(let k=0;k<weaponCount;k++)assert.notEqual(s[weaponOffset(k)+6],i)
       assert.equal(pilotStats(s,i).points,0)
     }
   }
   c.arena_reset(0)
   assert.deepEqual([...s.slice(respawn,respawn+6)],[0,0,0,0,0,0])
 })
-test('seeded openings rotate roles, leave gold to the centers and feed all four wings',()=>{
+test('seeded openings rotate roles, keep gold free for three seconds and stage wing pickups',()=>{
   const {s,c,run}=setup(0,true)
   const roles=new Set(),depths=new Set(),offsets=new Set()
   for(let seed=1;seed<=24;seed++){
@@ -137,7 +137,7 @@ test('seeded openings rotate roles, leave gold to the centers and feed all four 
     }
     assert.equal(pickups.size,4)
     assert.ok([...pickups].every(i=>s[lane+i]!==0))
-    assert.ok(s[3]>=0&&s[lane+s[3]]===0)
+    assert.ok(s[kickoffAge]>750)
     assert.ok(s.slice(respawn,respawn+6).every(t=>t===0))
   }
   assert.equal(roles.size,3)
@@ -288,23 +288,50 @@ test('predicted floor, wall and 45-degree board banks score on the indicated tic
     assert.equal(s[1],1,bank)
   }
 })
-test('five seeded pickups fly without gravity and bank off the cage',()=>{
-  const {s,c,run}=setup(63,true)
-  const paths=[]
-  for(let i=0;i<5;i++){
-    const b=weaponOffset(i)
-    assert.equal(s[b+6],-1)
-    const speed=Math.hypot(...s.slice(b+3,b+6))
-    assert.ok(speed>=5&&speed<=8)
-    paths.push(s[b+3])
+test('six stationary bludgeons cover both sidelines at goal height',()=>{
+  const {s,run}=setup(63,true)
+  run(250)
+  const sites=new Set()
+  for(let k=0;k<weaponCount;k++){
+    const b=weaponOffset(k)
+    sites.add(s[b]+','+s[b+1])
+    assert.deepEqual([...s.slice(b+2,b+7)],[16,0,0,0,-1])
   }
-  assert.equal(new Set(paths).size,5)
-  const b=weaponOffset(0)
-  c.arena_reset_seeded(63,94)
-  assert.notEqual(s[b+3],paths[0])
-  s.set([59.4,4,47.4,5,0,4],b)
-  run(30)
-  assert.deepEqual([...s.slice(b+3,b+6)],[-5,0,-4])
+  assert.deepEqual(sites,new Set(['-48,-27','-48,27','48,-27','48,27','0,-27','0,27']))
+})
+test('either team can claim a crease, waiting pilots inherit it and catch at double range',()=>{
+  const {s,run}=setup()
+  for(let i=0;i<6;i++)s.set([0,i*4,24],20+14*i)
+  run()
+  s[3]=-1
+  s.set([0,0,38,0,0,0],8)
+  s.set([44,0,16],20)
+  run()
+  s.set([44,6,16],62)
+  run()
+  assert.equal(s[325],0)
+  s.set([30,0,16],20)
+  run()
+  assert.equal(s[325],3)
+  s.set([41.5,6,16,0,0,0],8)
+  run()
+  assert.equal(s[3],3)
+  s.set([30,6,16],62)
+  run()
+  assert.equal(s[325],-1)
+})
+test('front contact bumps gold on the last protected tick then catches normally',()=>{
+  const {s,p,run}=setup()
+  s[kickoffAge]=749
+  p[3]=8
+  s.set([-22,0,16,0,0,0],8)
+  run()
+  assert.equal(s[3],-1)
+  assert.ok(s[11]>10)
+  run(46)
+  s.set([-22,0,16,0,0,0],8)
+  run()
+  assert.equal(s[3],0)
 })
 test('a charged bludgeon crosses friendly space, destroys a carrier and forces a timed respawn',()=>{
   const {s,c,p,run,spawn3}=setup()
@@ -354,7 +381,7 @@ test('bludgeons transfer a heavy normal impulse without changing tangential velo
   assert.ok(Math.abs(s[12]-3)<.02)
   assert.ok(s[b+3]>50)
 })
-test('only one payload fits and a spent shot becomes a roaming pickup again',()=>{
+test('only one payload fits and a shot refills its station after 20 live seconds',()=>{
   const {s,p,run}=setup()
   clearLane(s)
   const b=weaponOffset(0),other=weaponOffset(1)
@@ -371,7 +398,11 @@ test('only one payload fits and a spent shot becomes a roaming pickup again',()=
   assert.ok(s[b+3]>48&&s[b+3]<49)
   run(499)
   assert.equal(s[b+7],0)
-  assert.ok(Math.abs(Math.hypot(...s.slice(b+3,b+6))-6)<.001)
+  assert.equal(s[b+6],-2)
+  run(4500)
+  assert.equal(s[b+6],-2)
+  run()
+  assert.deepEqual([...s.slice(b,b+7)],[-48,-27,16,0,0,0,-1])
 })
 test('an unspun ball drops briskly while keeping the original horizontal drag',()=>{
   const {s,run}=setup()
@@ -654,9 +685,19 @@ test('a manual shot striking the front of the ring counts as a miss at every bot
   assert.deepEqual(shots[0],shots[1])
   assert.deepEqual(shots[1],shots[2])
 })
+test('a stationary carrier keeps last play live even after a long hold',()=>{
+  const {s,run}=setup()
+  s[0]=74999;s[1]=1;s[3]=0
+  run(15000)
+  assert.equal(s[5],-1)
+  assert.equal(s[3],0)
+  s[22]=1.5
+  run()
+  assert.equal(s[5],0)
+})
 test('bots finish a timed match with deterministic outcomes',()=>{
   const simulate=()=>{
-    const {s,run}=setup(1,true)
+    const {s,run}=setup(0,true)
     run(125000)
     assert.ok(s[5]>=0)
     assert.ok(s[1]+s[2]>0)

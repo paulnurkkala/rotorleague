@@ -1,5 +1,5 @@
 import { createFlight } from './flight.js'
-import {worldSize,respawn,corner,knockoutCount,heldWeapon,countdown} from './match.js'
+import {isGoalie,worldSize,respawn,corner,knockoutCount,heldWeapon,countdown} from './match.js'
 import {tuning} from './tuning.js'
 import {sights} from './snapshot.js'
 import {GoalRecorder} from './replay.js'
@@ -30,7 +30,7 @@ function update(){
     }
     const dead=world[respawn]
     if(!dead&&!world[104]&&!world[116]){
-      flight.advance(player,input)
+      flight.advance(player,input,isGoalie(world,0),world[3]!==0&&heldWeapon(world,0)<0)
       world.set(flight.facing,122)
       core.arena_set_up(0,...flight.cameraUp)
       if(queuedTap){player[9]=1;queuedTap=false}
@@ -38,7 +38,7 @@ function update(){
     core.arena_step()
     if(practice)continue
     if(world[countdown]){
-      // Tied final play ended against the cage. Overtime starts fresh.
+      // Tied final play ended on the floor. Overtime starts fresh.
       flight.reset()
       queuedTap=false
       recorder.reset()

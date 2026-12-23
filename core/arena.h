@@ -1,5 +1,5 @@
 #pragma once
-// ABI v6. Metres, seconds, north/east/up. One world per instance.
+// ABI v7. Metres, seconds, north/east/up. One world per instance.
 #ifdef _WIN32
 #define RL extern "C" __declspec(dllexport)
 #else
@@ -37,6 +37,9 @@ struct Match {
   float lane[6]; // left -1, center 0, right 1 in each team's flight direction
   float kickoffAge, scorer, assister;
   float countdown, overtime; // frozen kickoff ticks, then sudden-death flag
+  Bludgeon midfield; // sixth station, the first five retain their v6 offsets
+  Vec starts[6];
+  float goalies[2];
 };
 struct Shot { Vec path[30], crossing; float reaches, scores; };
 RL Shot* arena_shot(int slot);

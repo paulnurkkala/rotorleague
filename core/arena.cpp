@@ -11,17 +11,17 @@ constexpr int duration=300*250;
 Match game;
 unsigned external;
 int teamSize=3;
-bool practice, goldAtCage;
+bool practice, goldAtFloor;
 int immune, thrower, lock, lastCarrier;
 int receiver, passTicks;
 int cooldown[6], passTeam;
 int glancing[6], bumpGuard[6];
-int spent[5], weaponTarget[6];
+int spent[6], weaponTarget[6];
 struct BludgeonFlight {
   bool banked, clearingDrop;
   int knockouts;
 };
-BludgeonFlight flights[5];
+BludgeonFlight flights[6];
 float weaponCharge[6];
 // Each wind-up gets a repeatable aiming error. The visible sight is the
 // actual release direction, including the bot's tracking delay.
@@ -34,7 +34,7 @@ float aimSpread,aimDelay;
 bool tangled[6][6];
 Vec cameraUp[6],spin;
 float plannedCharge;
-Vec starts[6];
+int entered[2][6];
 int openingPickup[6],openingCharge[6];
 int shooter,assistant;
 bool onTarget;
@@ -92,14 +92,38 @@ Vec track(int i,Vec desired){
   last=length(last)<.5f?target:unit(last+(target-last)*(dt/(aimDelay+dt)));
   return last;
 }
+Bludgeon& weapon(int k){return k==5?game.midfield:game.bludgeons[k];}
+void stage(int k){
+  auto& b=weapon(k);
+  b={};
+  b.owner=b.shooter=-1;
+  float side=k<2?1.f:-1.f;
+  b.pos={k>=4?0.f:-side*48,(k%2?1.f:-1.f)*side*27,game.goalZ};
+  flights[k]={};
+  spent[k]=0;
+}
+bool goalie(int i){return game.goalies[0]==i||game.goalies[1]==i;}
+void crease(){
+  for(int end=0;end<2;end++){
+    Vec goal={end?game.goalX:-game.goalX,0,game.goalZ};
+    int first=-1;
+    for(int i=0;i<6;i++){
+      int& since=entered[end][i];
+      if(game.respawn[i]||length(game.pilots[i].pos-goal)>3*game.goalR){since=0;continue;}
+      if(!since)since=int(game.tick);
+      if(first<0||since<entered[end][first])first=i;
+    }
+    game.goalies[end]=first;
+  }
+}
 int held(int i){
-  for(int k=0;k<5;k++)if(game.bludgeons[k].owner==i)return k;
+  for(int k=0;k<6;k++)if(weapon(k).owner==i)return k;
   return -1;
 }
 void spawn(int i){
   sights[i]={};
-  game.pilots[i]={starts[i],{}, {sign(i),0,0},0,0,0,5,0};
-  previous[i]=starts[i];
+  game.pilots[i]={game.starts[i],{}, {sign(i),0,0},0,0,0,5,0};
+  previous[i]=game.starts[i];
   cameraUp[i]={0,0,1};
   game.facing[i]={sign(i),0,0};
   game.bump[i]=glancing[i]=bumpGuard[i]=0;
@@ -122,7 +146,7 @@ void kickoff(){
       int role=j==center?0:(j==firstWing?wing:-wing);
       game.lane[i]=role;
       float side=sign(i);
-      starts[i]={-side*((role?28.f:23.f)+pick(-1.6f,1.6f)),
+      game.starts[i]={-side*((role?28.f:23.f)+pick(-1.6f,1.6f)),
         lane+side*role*15+pick(-1,1)*(role?1.9f:.55f),game.goalZ};
       openingPickup[i]=role?team/3*2+(role>0):-1;
       spawn(i);
@@ -147,29 +171,20 @@ void kickoff(){
   game.ball={0,lane,game.goalZ+7.5f};
   game.velocity={};
   spin={};
-  // Each wing can collect by flying straight ahead. Keep the fifth
-  // bludgeon above midfield, clear of the race to the scoring ball.
-  for(int i=0;i<=6;i++){
-    int k=i==6?4:openingPickup[i];
-    if(k<0)continue;
-    Bludgeon& b=game.bludgeons[k];
-    b={};
-    b.owner=b.shooter=-1;
-    flights[k]={};
-    spent[k]=0;
-    if(k==4){
-      b.pos={pick(-8,8),pick(-20,20),pick(27,35)};
-      b.vel=unit({pick(-1,1),1,pick(-.55f,.55f)})*7;
-    }else{
-      b.pos=starts[i]+Vec{sign(i)*pick(8,10),pick(-.4f,.4f),pick(-.35f,.35f)};
-      b.vel={-sign(i)*pick(5,6.8f),pick(-.5f,.5f),pick(-.3f,.3f)};
-    }
+  for(int end=0;end<2;end++){
+    game.goalies[end]=-1;
+    for(int& t:entered[end])t=0;
+  }
+  for(int k=0;k<6;k++){
+    auto& w=weapon(k);
+    if(w.fireTick&&game.tick-w.fireTick<5000){w.armed=0;w.owner=-2;}
+    else stage(k);
   }
 }
 void dropWeapon(int i){
   int k=held(i);
   if(k<0)return;
-  Bludgeon& b=game.bludgeons[k];
+  Bludgeon& b=weapon(k);
   b.owner=-1;
   b.vel=unit(game.facing[i]+Vec{0,0,.35f})*6;
   spent[k]=90;
@@ -211,9 +226,8 @@ void wall(float& x,float& v,float lo,float hi,float bounce){
   if(x<lo){x=lo;v=maxf(v,-bounce*v);}
   if(x>hi){x=hi;v=minf(v,-bounce*v);}
 }
-bool bounds(Vec& p,Vec& v,float r,float bounce,float vertical=.88f){
+void bounds(Vec& p,Vec& v,float r,float bounce,float vertical=.88f){
   const float a=game.length*.5f,b=game.width*.5f;
-  bool cage=p.x<=-a+r||p.x>=a-r||p.y<=-b+r||p.y>=b-r||p.z<=r||p.z>=game.height-r;
   wall(p.x,v.x,-a+r,a-r,bounce);
   wall(p.y,v.y,-b+r,b-r,bounce);
   // Three tangent planes per corner, at 22.5, 45 and 67.5 degrees.
@@ -225,7 +239,6 @@ bool bounds(Vec& p,Vec& v,float r,float bounce,float vertical=.88f){
                         {sx*.38268343f,sy*.92387953f,0}};
     for(Vec n:facets){
       float depth=dot(p-center,n)-game.corner+r;
-      if(depth>=0)cage=true;
       if(depth<=0)continue;
       p=p-n*depth;
       v=v-n*((1+bounce)*maxf(0,dot(n,v)));
@@ -261,7 +274,6 @@ bool bounds(Vec& p,Vec& v,float r,float bounce,float vertical=.88f){
       v=v-n*((1+bounce)*minf(0,dot(n,v)));
     }
   }
-  return cage;
 }
 // The launch frame sets the spin axis once. Lift bends with the ball's
 // velocity, decaying as drag takes speed out of the shot.
@@ -269,12 +281,12 @@ Vec backspin(int i){
   const Pilot& p=game.pilots[i];
   return cross(unit(p.aim),cameraUp[i])*(p.charge*spinLift/38);
 }
-bool drift(Vec& p,Vec& v,float step,Vec rotation){
+void drift(Vec& p,Vec& v,float step,Vec rotation){
   v=v+cross(rotation,limit(v,38))*step;
   v.z-=gravity*step;
   v=v*(1-drag*step);
   p=p+v*step;
-  return bounds(p,v,radius,.85f);
+  bounds(p,v,radius,.85f);
 }
 Vec launch(const Pilot& p){return unit(p.aim)*(12+26*p.charge)+p.vel*.65f;}
 Vec socket(const Pilot& p){
@@ -330,6 +342,7 @@ void deflection(int i){
   onTarget=false;
 }
 void score(int team){
+  if(practice){game.ball={0,0,game.goalZ};game.velocity=spin={};return;}
   if(team==0)game.blue++;else game.orange++;
   if(shooter>=0&&shooter/3==team){
     game.scorer=shooter;
@@ -380,13 +393,14 @@ void ballStep(){
     p.charge=0;
   }
   Vec old=game.ball;
-  goldAtCage=drift(game.ball,game.velocity,dt,spin);
+  drift(game.ball,game.velocity,dt,spin);
+  goldAtFloor=game.ball.z<=radius;
   // Earliest swept intersection, relative to each moving pilot.
   float first=2;
   int next=-1;
   for(int i=0;i<6;i++){
     if(unavailable(i)||glancing[i]||(i==thrower&&lock))continue;
-    float t=hitTime(old,game.ball,previous[i],game.pilots[i].pos,catchRange);
+    float t=hitTime(old,game.ball,previous[i],game.pilots[i].pos,catchRange*(goalie(i)?2:1));
     if(t<first){first=t;next=i;}
   }
   for(float s=-1;s<=1;s+=2){
@@ -403,22 +417,22 @@ void ballStep(){
   Pilot& hit=game.pilots[next];
   Vec center=previous[next]+(hit.pos-previous[next])*first;
   Vec normal=unit(old+(game.ball-old)*first-center);
-  if(held(next)<0&&dot(normal,game.facing[next])>=-.08f){
+  if((practice||game.kickoffAge>750)&&held(next)<0&&dot(normal,game.facing[next])>=-.08f){
     take(next,game.velocity);
     return;
   }
-  // Rear impact in the moving drone's frame. Move outside the catch
+  // Bump in the moving drone's frame. Move outside the catch
   // sphere so the next tick cannot immediately convert it to a catch.
   const float closing=maxf(0,dot(hit.vel-game.velocity,normal));
   Vec rebound=normal*(1.68f*closing);
   game.velocity=game.velocity+rebound;
   hit.vel=hit.vel-limit(rebound*.055f,2.5f);
-  game.ball=hit.pos+normal*(catchRange+.03f);
+  game.ball=hit.pos+normal*(catchRange*(goalie(next)?2:1)+.03f);
   spin=spin*.4f;
   glancing[next]=45;
   passTicks=0;
   receiver=-1;
-  goldAtCage|=bounds(game.ball,game.velocity,radius,.85f);
+  bounds(game.ball,game.velocity,radius,.85f);
   deflection(next);
 }
 void destroyPilot(int i,int k,Vec impact,Vec contactPoint){
@@ -437,13 +451,14 @@ void destroyPilot(int i,int k,Vec impact,Vec contactPoint){
     Vec direction=unit(unit(relative)+unit(game.ball-contactPoint)*.8f);
     game.velocity=p.vel+direction*clamp(length(relative)*.55f,20,55);
     assistant=-1;
-    strike(int(game.bludgeons[k].shooter));
+    strike(int(weapon(k).shooter));
     flight.clearingDrop=true;
   }
   if(receiver==i){receiver=-1;passTicks=0;}
   dropWeapon(i);
   game.respawn[i]=respawnTicks;
-  game.killer[i]=game.bludgeons[k].shooter;
+  if(goalie(i))crease();
+  game.killer[i]=weapon(k).shooter;
   game.knockoutCount[i]=++flight.knockouts;
   PilotStats& stats=game.stats[int(game.killer[i])];
   stats.knockouts++;
@@ -453,15 +468,19 @@ void destroyPilot(int i,int k,Vec impact,Vec contactPoint){
   p.hold=p.charge=0;
 }
 void disarm(int k){
-  Bludgeon& b=game.bludgeons[k];
+  Bludgeon& b=weapon(k);
   b.armed=0;
-  b.vel=length(b.vel)>.1f?unit(b.vel)*6:Vec{5,3,1};
-  spent[k]=50;
+  b.owner=-2; // hidden until the station refills
+  b.vel={};
 }
 float bludgeonSpeed(float charge){return 48+42*charge;}
 void bludgeonStep(int k,Vec oldBall){
-  Bludgeon& b=game.bludgeons[k];
+  Bludgeon& b=weapon(k);
   BludgeonFlight& flight=flights[k];
+  if(b.owner==-2){
+    if(game.tick-b.fireTick>=5000)stage(k);
+    return;
+  }
   if(spent[k])spent[k]--;
   if(b.owner>=0){
     int i=int(b.owner);
@@ -675,8 +694,8 @@ void ai(int i,int chaser,int mark){
   Vec goal={side*game.goalX,plan.shotY,game.goalZ+plan.shotZ};
   Vec target,follow={};
   const int pickup=openingPickup[i];
-  const bool opening=game.kickoffAge<525&&pickup>=0&&game.owner<0&&
-    game.bludgeons[pickup].owner<0&&!game.bludgeons[pickup].fireTick;
+  const bool opening=game.kickoffAge<900&&pickup>=0&&game.owner<0&&
+    weapon(pickup).owner<0&&!weapon(pickup).fireTick;
   p.hold=0;
   if(game.owner==i){
     target=goal-Vec{side*8,plan.wing*4,0};
@@ -731,8 +750,8 @@ void ai(int i,int chaser,int mark){
     p.aim=shooting?track(i,aim):unit(aim);
     p.hold=p.charge<plannedCharge||(plannedCharge&&blocked&&p.caught<1.5f);
   }else if(opening){
-    target=game.bludgeons[pickup].pos;
-    follow=game.bludgeons[pickup].vel;
+    target=weapon(pickup).pos;
+    follow=weapon(pickup).vel;
   }else if(passTicks&&i==receiver){
     target=p.pos+p.vel;
   }else if(mark>=0){
@@ -807,10 +826,10 @@ void ai(int i,int chaser,int mark){
   }else if(held(i)<0&&!opening&&game.owner!=i&&i!=chaser&&i!=receiver&&i%3!=2&&mark<0&&plan.run==Wing){
     // An unassigned winger can peel off for a nearby pickup.
     float best=19;
-    for(int k=0;k<5;k++){
-      const Bludgeon& b=game.bludgeons[k];
+    for(int k=0;k<6;k++){
+      const Bludgeon& b=weapon(k);
       float d=length(b.pos-p.pos);
-      if(b.owner>=0||b.armed||spent[k]||d>=best)continue;
+      if(b.owner!=-1||b.armed||spent[k]||d>=best)continue;
       best=d;
       target=b.pos;
       follow=b.vel;
@@ -829,11 +848,14 @@ void ai(int i,int chaser,int mark){
     game.facing[i]=nose;
   }
   const float speed=pace*(1+.15f*maxf(0,1-p.load));
+  const float horizontal=held(i)<0&&game.owner!=i?1.2f:1.f;
   Vec goalVel=limit((target-p.pos)*1.65f+follow,13.f*speed/(1+.32f*p.load));
+  goalVel.x*=horizontal;goalVel.y*=horizontal;
   if(game.kickoffAge<180)goalVel={};
   Vec accel=limit((goalVel-p.vel)*3.8f,10.5f*speed/(1+.18f*p.load));
+  accel.x*=horizontal;accel.y*=horizontal;
   accel.z=clamp(accel.z,-11.5f*speed,10.f*speed);
-  p.vel=p.vel+accel*dt;
+  p.vel=p.vel+accel*(dt*(goalie(i)?1.25f:1.f));
   p.pos=p.pos+p.vel*dt;
 }
 }
@@ -870,7 +892,7 @@ RL Match* arena_test_flight(){
   arena_reset(1);
   practice=true;
   game.countdown=0;
-  starts[0]={-23,0,game.goalZ};
+  game.starts[0]={-23,0,game.goalZ};
   spawn(0);
   for(int i=1;i<6;i++)game.respawn[i]=-1;
   return &game;
@@ -883,11 +905,6 @@ RL void arena_recover(int slot){
 }
 RL void arena_step(){
   if(game.winner>=0)return;
-  if(practice){
-    Pilot& p=game.pilots[0];
-    bounds(p.pos,p.vel,.42f,.38f);
-    return;
-  }
   if(game.countdown>0){game.countdown--;return;}
   if(game.restart>0){
     if(--game.restart==0)kickoff();
@@ -895,7 +912,7 @@ RL void arena_step(){
   }
   game.tick++;
   game.kickoffAge++;
-  game.remaining=maxf(0,duration-game.tick)*dt;
+  if(!practice)game.remaining=maxf(0,duration-game.tick)*dt;
   if(immune)immune--;
   if(passTicks)passTicks--;
   if(lock)lock--;
@@ -935,19 +952,15 @@ RL void arena_step(){
     }
   }
   for(int i=0;i<6;i++)for(int j=i+1;j<6;j++)contact(i,j);
+  crease();
   Vec oldBall=game.ball;
-  goldAtCage=false;
+  goldAtFloor=false;
   ballStep();
-  if(!game.restart)for(int k=0;k<5;k++)bludgeonStep(k,oldBall);
+  if(!game.restart)for(int k=0;k<6;k++)bludgeonStep(k,oldBall);
   for(int i=0;i<6;i++)previous[i]=game.pilots[i].pos;
-  if(game.tick<duration)return;
-  // Only the real gold ball ends the last play. A held ball can touch
-  // the cage too. Test its socket without moving it off the carrier.
-  if(!game.overtime&&game.owner>=0){
-    Vec pos=game.ball,v={};
-    goldAtCage|=bounds(pos,v,radius,0);
-  }
-  if(!game.restart&&(game.overtime||!goldAtCage))return;
+  if(practice||game.tick<duration)return;
+  goldAtFloor|=game.ball.z<=radius;
+  if(!game.restart&&(game.overtime||!goldAtFloor))return;
   if(game.blue!=game.orange)game.winner=game.blue>game.orange?0:1;
   else{
     game.overtime=1;

@@ -1,4 +1,5 @@
 import {chromium} from 'playwright-core'
+import {weaponCount,weaponOffset} from '../web/match.js'
 import {build} from 'esbuild'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
@@ -16,7 +17,7 @@ self.addEventListener('message',({data})=>{
     world.set([-32,i*4,24,0,0,0],20+i*14)
     world[104+i]=950
   }
-  for(let i=0;i<5;i++)world.set([-38,i*3,37,0,0,0,-1,0],146+14*i)
+  for(const b of [${Array.from({length:weaponCount},(_,i)=>weaponOffset(i))}])world.set([-38,(b%5)*3,37,0,0,0,-1,0],b)
   world.set([15,0,16,0,0,0,1,0,0,0,1],20)
   world[3]=0;world[104]=world[116]=world[respawn]=0
   input.tilt=0

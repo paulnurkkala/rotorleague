@@ -1,7 +1,7 @@
 import {Calibration,channels,isGamepad,xboxBindings,layout,label,manual,samples,mapped} from './calibration.js'
 
 const $=s=>document.getElementById(s)
-const initial={radio:false,id:'',tilt:19,rates:[540,340,240]}
+const initial={goalTilt:15,autoTilt:true,radio:false,id:'',tilt:19,rates:[540,340,240]}
 export const pilot={...initial,...JSON.parse(localStorage.getItem('rotor-profile')||'{}')}
 // Upgrade the original hand-mapped profiles without losing switch polarity.
 if(pilot.axes&&!pilot.bindings){
@@ -71,6 +71,7 @@ function show(next){
   $('setup').hidden=!['setup','review'].includes(next)
   $('device').disabled=next==='guide'
   $('save').hidden=$('tilt').parentElement.hidden=!keys&&next!=='review'
+  $('keeperSettings').hidden=$('save').hidden
   $('save').textContent=keys?'Apply controls':'Save & use controller'
   $('error').textContent=''
   $('options').scrollTop=0
@@ -241,6 +242,10 @@ export function configure(onSave){
   }
   $('tilt').oninput=()=>$('angle').value=$('tilt').value+'°'
   function open(controller){
+    $('autoTilt').checked=pilot.autoTilt
+    $('goalTilt').value=pilot.goalTilt
+    $('goalTilt').oninput=()=>$('goalAngle').value=$('goalTilt').value+'°'
+    $('goalTilt').oninput()
     $('tilt').value=pilot.tilt
     $('tilt').oninput()
     if(controller)openController()
@@ -275,6 +280,8 @@ export function configure(onSave){
       localStorage.setItem(profileKey(g),JSON.stringify(draft))
       Object.assign(pilot,draft)
     }else return
+    pilot.autoTilt=$('autoTilt').checked
+    pilot.goalTilt=+$('goalTilt').value
     pilot.tilt=+$('tilt').value
     localStorage.setItem('rotor-profile',JSON.stringify(pilot))
     source()

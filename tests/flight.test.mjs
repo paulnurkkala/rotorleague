@@ -104,20 +104,26 @@ test('assisted sprint has a meaningful payload penalty',async()=>{
     for(let i=0;i<1750;i++)f.advance(p,{roll:0,pitch:1,yaw:0,throttle:0,tilt:0})
     return p[3]
   })
-  assert.ok(Math.abs(speeds[0]-20.7)<.4)
+  assert.ok(Math.abs(speeds[0]-24.84)<.4)
   assert.ok(Math.abs(speeds[1]-19)<.4)
   assert.ok(Math.abs(speeds[2]-14)<.4)
 })
-test('an assisted sprint can win kickoff and throw before the first tackle',async()=>{
+test('an assisted sprint cannot carry during kickoff and can throw afterward',async()=>{
   const f=await createFlight()
   const {instance:{exports:c}}=await WebAssembly.instantiate(readFileSync('public/arena.wasm'))
-  const s=new Float32Array(c.memory.buffer,c.arena_reset_seeded(1,3),worldSize)
+  const s=new Float32Array(c.memory.buffer,c.arena_reset_seeded(63,3),worldSize)
   assert.equal(s[lane],0)
   while(s[countdown])c.arena_step()
   const p=s.subarray(20,34)
   const controls={roll:0,pitch:1,yaw:0,throttle:0,tilt:19*Math.PI/180}
   const advance=()=>{f.advance(p,controls);s.set(f.facing,122);c.arena_set_up(0,...f.cameraUp);c.arena_step()}
-  for(let i=0;i<1000&&s[3]===-1;i++)advance()
+  for(let i=1;i<6;i++)s[216+i]=-1
+  for(let i=0;i<750;i++){
+    advance()
+    assert.equal(s[3],-1)
+  }
+  s.set([p[0]+1,p[1],p[2],0,0,0],8)
+  advance()
   assert.equal(s[3],0)
   controls.pitch=0
   controls.hold=true

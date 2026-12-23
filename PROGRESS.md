@@ -62,3 +62,10 @@ Todo suite project: https://todo.thob.io/#/p/rotor-league (slug `rotor-league`).
 - Added local input guidance, controller access and keyboard warnings, Xbox preset and Mode 2 shortcuts before joining, and roster input labels with disconnect updates. Change profiles before joining so the server loads the correct tune.
 - All 52 tests passed. Chrome LAN smoke passed on loopback with a simulated Xbox controller, simulated blocked access, wizard entry, preset save, disconnect/reconnect, shared keyboard flight, late join and solo return.
 - Next, verify full calibration with a physical transmitter and a second computer on Wi-Fi, including Firefox and Safari. Invite selection and network changes remain on hold. Pending approval to push.
+
+## 2026-12-22 21:02 EST — Creases, kickoff, practice and playtest feedback
+
+- Added spawn preview, time warnings, floor-only last play, three live seconds of bump-only gold, six 20-second bludgeon stations, practice balls, faster empty horizontal flight and goalie creases for either team. Goalie acceleration starts at +25%, with 2× catch range and optional 15° tilt. Added Changelog, manual LAN address and host-local Feedback. Use npm run feedback on the host.
+- ABI v7 requires refreshing all players. 55/55 tests, all four Chrome smoke scripts and short bot benchmark passed. Chrome fixtures also checked custom goalie tilt and toggle, address navigation with a mocked destination, feedback persistence and blocked direct report downloads. Local only, no physical controller, second computer or remote server verification.
+- Six simulated human pilots on M5 used about 9% of one core and 7.6 Mbps of snapshot payload over 12 live seconds. Network, storage and TLS excluded.
+- Next, playtest balance and WAN latency. Public hosting remains a proposal. Guest solo, authenticated online matches, analytics for both and separate dev/stable deployments with explicit approval for stable. Keep private LAN adapter selection unchanged.

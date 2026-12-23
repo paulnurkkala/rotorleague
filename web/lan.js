@@ -19,6 +19,7 @@ export function multiplayer({audio,receive,waiting,quit}){
     if($('localInput').textContent!==label)$('localInput').textContent=label
     if($('inputHint').textContent!==state.hint)$('inputHint').textContent=state.hint
     $('inputCheck').classList.toggle('warning',state.warning)
+    $('direct').hidden=!!socket
     $('inputSetup').hidden=!!socket
     $('shortcuts').hidden=!state.setup
     $('useXbox').hidden=!state.xbox
@@ -82,6 +83,17 @@ export function multiplayer({audio,receive,waiting,quit}){
       $('kickoff').disabled=false
       status(captain?'You’re captain. Start when ready. Bots fill empty seats.':'Waiting for '+names[data.captain]+' to start the match.')
     }
+  }
+  $('connectHost').onsubmit=e=>{
+    e.preventDefault()
+    const raw=$('hostIp').value.trim()
+    const match=/^(?:http:\/\/)?((?:\d{1,3}\.){3}\d{1,3})(?::(\d{1,5}))?\/?$/i.exec(raw)
+    const ip=match?.[1].split('.').map(Number)
+    const port=Number(match?.[2]??5177)
+    if(!ip||ip.some(n=>n>255)||port<1||port>65535||
+      !(ip[0]===10||ip[0]===192&&ip[1]===168||ip[0]===172&&ip[1]>=16&&ip[1]<=31))
+      return status('Enter a private IPv4 address, optionally followed by a port.')
+    location.assign('http://'+ip.join('.')+':'+port+'/')
   }
   $('callsign').value=localStorage.getItem('rotor-pilot-name')||''
   $('roomSize').onchange=()=>send({type:'size',teamSize:Number($('roomSize').value)})

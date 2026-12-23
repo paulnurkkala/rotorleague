@@ -2,7 +2,7 @@ import {readFile} from 'node:fs/promises'
 import {randomInt} from 'node:crypto'
 import {WebSocketServer,WebSocket} from 'ws'
 import {createFlight} from '../public/flight.js'
-import {worldSize,respawn,heldWeapon,countdown} from '../web/match.js'
+import {isGoalie,worldSize,respawn,heldWeapon,countdown} from '../web/match.js'
 import {tuning} from '../web/tuning.js'
 import {pack} from '../web/snapshot.js'
 
@@ -128,7 +128,7 @@ export function room(core){
         if(frozen||world[respawn+i]||world[104+i]||world[116+i]){s.tap=false;continue}
         if(now-s.last>650){s.input=neutral(s.input.tilt);s.last=now}
         const p=world.subarray(20+i*14,34+i*14)
-        s.flight.advance(p,s.input)
+        s.flight.advance(p,s.input,isGoalie(world,i),world[3]!==i&&heldWeapon(world,i)<0)
         world.set(s.flight.facing,122+3*i)
         core.arena_set_up(i,...s.flight.cameraUp)
         if(s.tap){p[9]=1;s.tap=false}

@@ -3,6 +3,7 @@ import {networkInterfaces} from 'node:os'
 import {BlockList} from 'node:net'
 import {extname} from 'node:path'
 import {readFile} from 'node:fs/promises'
+import {feedback} from './feedback.mjs'
 import {createLobby} from './room.mjs'
 
 const mime={'.wasm':'application/wasm','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.woff2':'font/woff2'}
@@ -25,6 +26,7 @@ for(const device of [{address:'127.0.0.1',cidr:'127.0.0.1/8'},...addresses]){
     const file=path==='/'?'index.html':path.slice(1)
     res.setHeader('Cache-Control','no-store')
     res.setHeader('X-Content-Type-Options','nosniff')
+    if(allowed(req)&&path==='/feedback'&&req.method==='POST')return feedback(req,res)
     if(!allowed(req)||req.method!=='GET'){res.writeHead(403);res.end();return}
     if(path==='/lan.json'){
       res.writeHead(200,{'Content-Type':'application/json'})

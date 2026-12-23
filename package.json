@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "feedback": "node scripts/read-feedback.mjs",
     "setup": "node scripts/setup.mjs",
     "build": "node scripts/build.mjs",
     "start": "npm run build && node scripts/server.mjs",

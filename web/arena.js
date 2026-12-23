@@ -193,6 +193,9 @@ export function arena(scene,dims){
   for(const side of [-1,1]){
     const ring=group(scene,0,gz,side*gx)
     const color=side===1?blue:orange
+    const field=mesh(scene,new T.SphereGeometry(gr*3,48,32),
+      new T.MeshBasicMaterial({color,transparent:true,opacity:.065,side:T.DoubleSide,depthWrite:false}),0,gz,side*gx)
+    mesh(field,new T.TorusGeometry(gr*3,.015,6,96),new T.MeshBasicMaterial({color,transparent:true,opacity:.4,depthWrite:false})).rotation.x=Math.PI/2
     const frame=solid(0x202737),trim=flat(color),stripe=flat(0xfff5dc)
     const face=new T.MeshBasicMaterial({color,transparent:true,opacity:.28,depthWrite:false})
     for(let i=0;i<4;i++){

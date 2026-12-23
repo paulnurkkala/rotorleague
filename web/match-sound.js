@@ -47,6 +47,10 @@ export function matchSound(ctx){
     if(s[countdown])return
     if(s[4]||prev[4])return
     const sec=Math.ceil(s[7])
+    if(sec!==Math.ceil(prev[7])&&(sec===60||sec===30)){
+      note(660,880,.2,.06)
+      note(880,1100,.2,.06,.24)
+    }
     if(sec!==Math.ceil(prev[7])&&sec<=10){
       if(!sec&&!s[overtime]&&s[5]<0)note(440,330,.32,.07)
       else if(sec)note(sec>3?660:880,510,.14,.045)

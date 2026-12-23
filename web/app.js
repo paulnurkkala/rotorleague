@@ -3,7 +3,7 @@ import {multiplayer} from './lan.js'
 import {tuner} from './tuner.js'
 import {arena} from './arena.js'
 import {racer,rival,orb,glow,blue,orange,bludgeon,explosion} from './models.js'
-import {weaponCount,weaponOffset,respawn,respawnTicks,heldWeapon,names,pilotStats,statsOffset} from './match.js'
+import {spawnOffset,isGoalie,weaponCount,weaponOffset,respawn,respawnTicks,heldWeapon,names,pilotStats,statsOffset} from './match.js'
 import {shotSound} from './shot-fx.js'
 import {configure,sticks,key,clearKeys,refreshMeters,pilot,adjustTilt} from './controls.js'
 import {hud} from './hud.js'
@@ -170,6 +170,7 @@ worker.onmessage=({data})=>{
   }
 }
 function receive(data){
+    if(mode==='play'&&frame&&data.practice&&frame.practice&&sound)shots.update(data.world,frame.world,camera,0)
     if(mode==='play'&&frame&&!data.practice){
       const me=data.me??0
       const s=data.world,prev=frame.world,k=statsOffset(me)
@@ -281,9 +282,40 @@ $('sound').onclick=()=>{
   enableAudio();tone(270)
 }
 configure(init)
+$('changes').onclick=()=>{$('history').showModal();$('history').scrollTop=0}
+let reportContext
+for(const button of document.querySelectorAll('.report'))button.onclick=()=>{
+  const modeName=mode==='menu'?'Menu':practice?'Practice':lan.playing?'LAN':'Solo'
+  reportContext={mode:modeName,tick:modeName==='Menu'?0:frame?.world[0]??0}
+  $('sent').textContent=''
+  $('feedback').showModal()
+}
+$('reportForm').onsubmit=async e=>{
+  e.preventDefault()
+  const comment=$('comment').value.trim()
+  if(!comment)return $('sent').textContent='Enter a comment first.'
+  $('submitReport').disabled=true
+  try{
+    const response=await fetch('/feedback',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({...reportContext,comment,name:$('author').value,category:$('category').value})})
+    if(!response.ok)throw Error()
+    $('comment').value=''
+    $('sent').textContent='Feedback saved by the host. Thank you!'
+  }catch{$('sent').textContent='Could not send. Wait a few seconds and retry.'}
+  finally{$('submitReport').disabled=false}
+}
+let goalieNotice=0
+const keeping=()=>frame&&isGoalie(frame.world,frame.me??0)
 function poll(){
   const input=sticks()
   if(!input){pause();$('tip').textContent='Controller disconnected. Reconnect to resume.';return}
+  if(keeping()){
+    if(!localStorage.getItem('goalie-seen')){
+      goalieNotice=performance.now()+8000
+      localStorage.setItem('goalie-seen','yes')
+    }
+    if(pilot.autoTilt)input.tilt=pilot.goalTilt*Math.PI/180
+  }
   const pauseEdge=input.pause&&!wasPause
   wasPause=!!input.pause
   if(input.recover&&!wasRecover)send('recover')
@@ -296,6 +328,7 @@ function poll(){
   }
 }
 window.addEventListener('keydown',e=>{
+  if($('feedback').open)return
   if(mode==='replay'){
     if(['KeyC','KeyP','Space','Enter','Escape'].includes(e.code)){
       e.preventDefault()
@@ -318,6 +351,13 @@ window.addEventListener('keydown',e=>{
   }
   if(e.repeat)return
   if(e.code==='Escape'){pause();return}
+  if(e.code==='KeyG'&&keeping()){
+    pilot.autoTilt=!pilot.autoTilt
+    localStorage.setItem('rotor-profile',JSON.stringify(pilot))
+    goalieNotice=performance.now()+3000
+    poll()
+    return
+  }
   if(e.code==='KeyR'){send('recover');return}
   key(e.code,true);poll()
 })
@@ -377,6 +417,11 @@ function renderFlight(replay=null){
   if(onboard){
     camera.position.set(s[local+1],s[local+2],-s[local])
     camera.quaternion.set(y,-z,-x,w).normalize().multiply(tilt.setFromAxisAngle(right,data.tilt))
+    if(s[respawn+me]>0){
+      const k=spawnOffset(me)
+      camera.position.set(s[k+1],s[k+2],-s[k])
+      camera.rotation.set(data.tilt,me<3?0:Math.PI,0,'YXZ')
+    }
     camera.fov=87
   }else replayCamera(camera,s,replay.clip,replay.time,replay.view)
   camera.updateProjectionMatrix()
@@ -389,7 +434,7 @@ function renderFlight(replay=null){
     if(onboard&&i===me)bursts[i].g.visible=false
     // Raise the silhouette's apparent width at range without touching
     // the match collision hull or altering close-up scale.
-    g.scale.setScalar(1.23*Math.min(2.15,Math.max(1,g.position.distanceTo(camera.position)*.031)))
+    g.scale.setScalar((isGoalie(s,i)?2:1)*1.23*Math.min(2.15,Math.max(1,g.position.distanceTo(camera.position)*.031)))
     const stun=s[104+i]/250
     const jolt=s[116+i]/75,axis=122+i*3
     const q=data.quats?.[i]
@@ -399,10 +444,10 @@ function renderFlight(replay=null){
       Math.atan2(s[axis+1],-s[axis]),stun*Math.PI*2+jolt*Math.sin(jolt*10)*.8,'YXZ')
   }
   for(let i=0;i<weaponCount;i++){
-    if(practice)weapons[i].g.visible=false
+    if(s[weaponOffset(i)+6]===-2)weapons[i].g.visible=false
     else weapons[i].update(s,weaponOffset(i),onboard,me)
   }
-  ball.visible=!practice&&(!onboard||s[3]!==me)
+  ball.visible=(!onboard||s[3]!==me)
   ball.position.set(s[9],s[10],-s[8])
   const charge=s[3]<0?0:s[30+14*s[3]]
   const flash=s[141]<0?0:Math.max(0,1-(s[0]-s[140])/90)
@@ -414,6 +459,7 @@ function renderFlight(replay=null){
   if(replay)return
   frame.fast=quality.value==='fast'||(quality.value==='auto'&&scale<.85)
   frame.radio=pilot.radio
+  frame.goalieHint=performance.now()<goalieNotice?(pilot.autoTilt?pilot.goalTilt+'°':'OFF'):null
   frame.showTilt=performance.now()<tiltUntil
   frame.award=award&&performance.now()<award.until?award.text:null
   if(!$('board').hidden&&performance.now()>boardUpdate){
@@ -461,7 +507,7 @@ function render(ms){
   if(mode==='play'&&restartAt&&ms>=restartAt)play()
   if(mode==='play')poll()
   renderer.clear()
-  if((mode==='pause'||mode==='end'||mode==='tuning')&&pilot.radio){
+  if(!$('feedback').open&&(mode==='pause'||mode==='end'||mode==='tuning')&&pilot.radio){
     const input=sticks()
     if(input){
       if(input.pause&&!wasPause){

@@ -99,7 +99,7 @@ onmessage=async({data})=>{
       case 'play':
         if(data.drillLevel&&!drill){
           input=data.input
-          const reset=()=>{flight.reset();queuedTap=false}
+          const reset=heading=>{flight.reset(false,heading);queuedTap=false}
           drill=data.drillType==='shooting'
             ?shootingPractice(core,world,reset,data.drillLevel,data.progress)
             :goaliePractice(core,world,reset,data.drillLevel)

@@ -11,7 +11,10 @@ try{
     window.Worker=class extends Worker{
       constructor(...args){
         super(...args)
-        this.addEventListener('message',({data})=>{if(data.world)window.frameData=data})
+        this.addEventListener('message',({data})=>{
+          if(data.world)window.frameData=data
+          if(data.drill?.kind==='shooting'&&data.world[0]===1)window.launch=data.world.slice(20,26)
+        })
       }
     }
   })
@@ -64,6 +67,17 @@ try{
   assert.equal(await p.evaluate(()=>frameData.drill.made),2)
   await p.waitForFunction(()=>frameData.world[100]>0)
   await snap('shoot-pressure')
+  const launch=await p.evaluate(()=>Array.from(window.launch))
+  assert.ok(Math.abs(Math.hypot(...launch.slice(3))-11)<.01)
+  assert.ok(await p.evaluate(()=>frameData.world[20]>window.launch[0]+6))
+  await p.keyboard.press('t')
+  await p.waitForFunction(()=>frameData.world[0]<120)
+  assert.deepEqual(await p.evaluate(()=>Array.from(window.launch)),launch)
+  await p.keyboard.down('Space')
+  await p.waitForFunction(()=>frameData.world[30]>.75)
+  await p.keyboard.up('Space')
+  await p.waitForFunction(()=>frameData.drill.released)
+  assert.ok(await p.evaluate(()=>frameData.world[143]>window.launch[0]+4))
   assert.deepEqual(errors,[])
-  console.log('Shooting practice, keyboard shot, retry, pause and return to Foundry and restored Crossfire progress verified')
+  console.log('Keyboard shot, pause, return to Foundry, Crossfire progress, flying retry and moving release verified')
 }finally{await browser.close()}

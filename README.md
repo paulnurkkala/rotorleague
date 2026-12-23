@@ -46,7 +46,9 @@ Choose **Training** on the main menu for either solo drill. Both run on Summit a
 
 ### Shooting practice
 
-You start with gold. Hold **Space** or the throw switch, aim beyond the white keeper and release toward the orange ring. The shot clock limits the release. A shot in flight has up to three more seconds to finish. Score three goals in each level to advance. Misses break your streak but keep the goals already earned. Your highest level and partial progress are saved in this browser. You can revisit any unlocked level. **R** also restarts a shooting attempt.
+You start with gold. The opening 1v1 starts in a hover. Levels 2–5 start on the move at 8, 10, 11 and 13 m/s respectively. Wide starts angle in from the wing. You have full control from the first frame. A retry restores the same starting position, speed and heading.
+
+Hold **Space** or the throw switch, aim beyond the white keeper and release toward the orange ring. The shot clock limits the release. A shot in flight has up to three more seconds to finish. Score three goals in each level to advance. Misses break your streak but keep the goals already earned. Your highest level and partial progress are saved in this browser. You can revisit any unlocked level. **R** also restarts a shooting attempt.
 
 | Level | Pressure | Shot clock |
 | --- | --- | ---: |

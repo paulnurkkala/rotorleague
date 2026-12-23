@@ -1,11 +1,11 @@
 import {countdown,kickoffAge,respawn,spawnOffset,weaponCount,weaponOffset,statsOffset,iceTick} from './match.js'
 
 export const shootingLevels=[
-  {name:'1v1',detail:'Beat the keeper',seconds:10},
-  {name:'Wide angles',detail:'Alternate wings',seconds:8,wide:true},
-  {name:'Breakaway',detail:'Outrun a defender',seconds:7,chase:true},
-  {name:'Crossfire',detail:'Dodge a bludgeon',seconds:6,armed:true},
-  {name:'Overdrive',detail:'All threats',seconds:5,wide:true,chase:true,armed:true}
+  {name:'1v1',detail:'Beat the keeper',seconds:10,speed:0},
+  {name:'Wide angles',detail:'Alternate wings',seconds:8,speed:8,wide:true},
+  {name:'Breakaway',detail:'Outrun a defender',seconds:7,speed:10,chase:true},
+  {name:'Crossfire',detail:'Dodge a bludgeon',seconds:6,speed:11,armed:true},
+  {name:'Overdrive',detail:'All threats',seconds:5,speed:13,wide:true,chase:true,armed:true}
 ]
 export const quota=3
 export const unlocked=progress=>Math.min(shootingLevels.length,1+Math.floor(progress/quota))
@@ -26,7 +26,7 @@ export function shootingPractice(core,s,resetFlight,level=1,progress=0,random=Ma
   // Replaying a cleared mode starts a fresh set without losing the unlock.
   const saved=()=>progress>=level*quota&&level<shootingLevels.length?0:clamp(progress-(level-1)*quota,0,quota)
   let made=saved()
-  let mode,side=random()<.5?-1:1,start,phase,release,result,rest,promote
+  let mode,side=random()<.5?-1:1,start,heading,phase,release,result,rest,promote
   function spawn(i,pos){
     s.set(pos,spawnOffset(i))
     core.arena_recover(i)
@@ -42,6 +42,11 @@ export function shootingPractice(core,s,resetFlight,level=1,progress=0,random=Ma
       side=-side
       const width=mode.wide?8+random()*6:level===1?0:random()*5
       start=[level===1?25:21+random()*7,side*width,level===1?9.2:8+random()*6]
+      // Back up along the approach by about one second of loaded coasting
+      // distance. A full charge still brings the pilot into the shooting lane.
+      heading=Math.atan2(-start[1],s[17]-start[0])
+      start[0]-=.65*mode.speed*Math.cos(heading)
+      start[1]-=.65*mode.speed*Math.sin(heading)
       phase=random()*Math.PI*.6
     }
     result=''
@@ -53,16 +58,25 @@ export function shootingPractice(core,s,resetFlight,level=1,progress=0,random=Ma
     for(let i=0;i<weaponCount;i++)s[weaponOffset(i)+6]=-2
     spawn(0,start)
     spawn(3,[47,side*2.5,16])
+    if(mode.speed){
+      // Set momentum once. Pilot input and flight physics take over immediately.
+      s.set([mode.speed*Math.cos(heading),mode.speed*Math.sin(heading),0],23)
+      face(s,0,s[17],0,s[22])
+      s[32]=1
+      s.set([0,-side*2,.6],65)
+    }
     for(const i of [1,2])s[respawn+i]=-1
     if(mode.chase){
       spawn(4,[start[0]-(level===5?23:28),start[1]-side*3,start[2]+1])
+      s.set([mode.speed+2,s[24],0],79)
       core.arena_set_external(4,0)
     }else s[respawn+4]=-1
     if(mode.armed){
       spawn(5,[34,-side*18,15])
+      s[93]=-side*5
       s[violet+6]=5
     }else s[respawn+5]=-1
-    resetFlight()
+    resetFlight(heading)
     s[3]=0
     s[33]=1
     core.arena_step()

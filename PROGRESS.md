@@ -151,3 +151,8 @@ Todo suite project: https://todo.thob.io/#/p/rotor-league (slug `rotor-league`).
 
 - Allow human players to take gold from a friendly bot while all opponents are bots. Check the current roster on contact. Human teammate possession stays protected. The usual tackle speed, protection, quick returns and separation apply. Off-ball bashes remain opponents only.
 - 88 tests passed including both teams, mixed rooms and live seat changes in doubles and triples. Staged a solo tackle in Chrome and charged and released the recovered ball with Space. Activated tackles01 on idle dev. Verified the public and running room simulation match and retested takeover and protection using the downloaded WASM. Stable unchanged. Next check the feel of teammate contact in ordinary solo flight.
+
+## 2026-12-22 22:56 EST — Flying starts in shooting practice
+
+- The 1v1 warm-up still starts in a hover. Wide Angles through Overdrive now start with gold at 8, 10, 11 and 13 m/s, heading down the approach. Added room for a full charge and initial motion for the defenders. Flight controls take over immediately. Retry restores the approach.
+- 89 tests passed, including loaded Betaflight motion, yaw control, scoring and retry checks. Chrome verified a moving Crossfire release. Activated runshots01 on idle dev. Confirmed the served builds and measured the initial speeds and possession in all five levels at rldev.thob.io. Stable unchanged. Next check the speed progression with a physical radio.

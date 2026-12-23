@@ -1,6 +1,6 @@
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
-import {countdown} from '../web/match.js'
+import {countdown,mapId} from '../web/match.js'
 const browser=await chromium.launch({channel:process.env.BROWSER||(process.platform==='win32'?'msedge':'chrome'),headless:true,args:['--enable-unsafe-swiftshader']})
 try{
   const page=await browser.newPage({viewport:{width:1280,height:720}})
@@ -65,7 +65,18 @@ try{
   assert.equal(await page.inputValue('#p0'),'59')
   await page.click('#exitFlight')
   await page.click('#start:enabled')
+  assert.equal(await page.inputValue('#solo input:checked'),'0')
+  await page.check('#solo input[value="1"]')
+  await page.keyboard.press('Escape')
+  assert.equal(await page.inputValue('#map'),'0')
+  await page.click('#start')
+  assert.equal(await page.inputValue('#solo input:checked'),'0')
+  await page.check('#solo input[value="1"]')
+  await page.screenshot({path:'build/solo.jpg'})
+  await page.click('#soloContinue')
   await page.waitForFunction(i=>frameData.world[i]>250&&frameData.world[i]<500,countdown)
+  assert.equal(await page.evaluate(i=>frameData.world[i],mapId),1)
+  assert.equal(await page.evaluate(()=>localStorage.getItem('rotor-map')),'1')
   await page.screenshot({path:'build/countdown.jpg'})
   assert.equal(await page.evaluate(()=>frameData.world[0]),0)
   await page.waitForFunction(()=>frameData.world[0]>5)

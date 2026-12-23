@@ -52,6 +52,7 @@ try{
   await page.click('#xbox')
   await page.click('#save')
   await page.click('#start:enabled')
+  await page.click('#soloContinue')
   await page.waitForFunction(()=>snapshot[0]>=440)
   await fire(false)
   await page.waitForSelector('#replay:visible',{timeout:9000})

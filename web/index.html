@@ -45,6 +45,30 @@
 <footer><button class="link" id="showKeys">? Hotkeys</button><button class="link" id="changes">Changelog</button><button class="link report">Feedback</button><div class="row"><svg viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0q0 5-7 12-7-7-7-12Z"/><circle cx="12" cy="10" r="2.3"/></svg> <span id="homeMap">SUMMIT ARENA</span></div>
 <div class="row spec"><i></i>7″ PRO SPEC <i></i>6S <i></i>13K RPM</div></footer>
 </main>
+<dialog id="solo" aria-labelledby="soloTitle">
+  <form id="soloForm">
+    <div class="kicker"><span></span> SOLO MATCH</div>
+    <h2 id="soloTitle">Choose <em>arena</em></h2>
+    <div class="arenas" role="radiogroup" aria-labelledby="soloTitle">
+      <label>
+        <input type="radio" name="arena" value="0" checked>
+        <canvas width="640" height="360" aria-hidden="true"></canvas>
+        <strong>Summit Arena</strong>
+        <small>Open pitch with clear shooting lanes</small>
+      </label>
+      <label>
+        <input type="radio" name="arena" value="1">
+        <canvas width="640" height="360" aria-hidden="true"></canvas>
+        <strong>Foundry Bando</strong>
+        <small>Concrete towers and fly-through gaps</small>
+      </label>
+    </div>
+    <div class="soloActions">
+      <button type="button" id="soloBack" class="link">Back</button>
+      <button class="primary" id="soloContinue">Continue <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 4 8 8-8 8m8-16 8 8-8 8"/></svg></button>
+    </div>
+  </form>
+</dialog>
 <dialog id="hotkeys" aria-label="Hotkeys">
 <form method="dialog"><button class="close icon" aria-label="Close hotkeys">×</button></form>
 <div class="kicker">PILOT GUIDE &nbsp; / &nbsp; ? TO TOGGLE</div>
@@ -68,6 +92,8 @@
 <dialog id="history" aria-label="Changelog">
 <form method="dialog"><button class="close icon" aria-label="Close">×</button></form>
 <h2>Change<em>log</em></h2>
+<h3>Dec 22 · Solo arena selection</h3>
+<p>Choose Solo match to preview both arenas. Continue starts the match and remembers your choice.</p>
 <h3>Dec 22 · Seeker test</h3>
 <p>Bludgeons get 10% lead assistance at release, limited to about 2°. You can still dodge after the shot leaves the drone.</p>
 <h3>Dec 22 · Exhibition match</h3>

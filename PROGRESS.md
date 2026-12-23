@@ -87,3 +87,9 @@ Todo suite project: https://todo.thob.io/#/p/rotor-league (slug `rotor-league`).
 
 - Flipped all showroom blades and tip stripes to raise the leading edge. Pitch and animation share each hub's spin direction. No flight changes.
 - 66 tests passed. Chrome checked all 12 blade faces against measured hub rotation. Published the dev client bundle without restarting the game service and verified its checksum.
+
+## 2026-12-22 21:50 EST — Solo arena picker
+
+- Solo match now opens two selectable previews rendered once from the actual arena geometry. Back or Esc cancels. Continue remembers the home map and waits for a fresh simulation when switching arenas. Rematches stay on the same map.
+- Added a solo map switch and cancellation check to the Test Flight smoke script and updated the other solo entry points in browser tests. All 66 tests and five local Chrome checks passed.
+- Published only dev HTML, CSS and JS. Verified all three files and ran both solo arenas as a guest on rldev in Chrome with test stats suppressed. Checked 390×844, 740×360 and 1280×720 layouts, keyboard selection and persistence. Stable unchanged.

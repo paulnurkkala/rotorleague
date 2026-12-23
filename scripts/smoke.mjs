@@ -27,6 +27,7 @@ try{
     await p.click('#keysTab')
     await p.click('#save')
     await p.click('#start')
+    await p.click('#soloContinue')
     await p.keyboard.press('ArrowUp')
     assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('rotor-profile')).tilt),20)
     await p.keyboard.press('ArrowDown')
@@ -103,6 +104,7 @@ try{
     await p.selectOption('#botAim','2')
     assert.equal(await p.textContent('#source'),'GAMEPAD')
     await p.click('#start')
+    await p.click('#soloContinue')
     await button(9,1)
     await p.waitForSelector('#resume:visible',{timeout:5000})
     await button(9,0)
@@ -117,6 +119,7 @@ try{
     await p.reload()
     await p.waitForSelector('#start:enabled')
     await p.click('#start')
+    await p.click('#soloContinue')
     assert.match(await p.textContent('#notice'),/disconnected/)
   }finally{console.log('Browser errors',errors)}
   assert.deepEqual(errors,[])

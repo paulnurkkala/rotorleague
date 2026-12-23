@@ -106,6 +106,7 @@ try{
   await b.waitForSelector('#home:visible')
   await b.selectOption('#teamSize','2')
   await b.click('#start')
+  await b.click('#soloContinue')
   await b.waitForSelector('#hud:visible')
   await b.waitForTimeout(400)
   await b.keyboard.press('Escape')

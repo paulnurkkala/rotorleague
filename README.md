@@ -16,7 +16,7 @@ For a trusted local network only. The host uses HTTP and WebSockets on loopback 
 
 ## Choose an arena
 
-Select **Summit Arena** for an open pitch or **Foundry Bando** for mirrored concrete towers and fly-through structures. The home choice applies to solo, Test Flight and a newly hosted lobby. The captain can switch the shared map before kickoff. Both goal approaches have a central tower in Foundry. Cut around the illuminated edges or climb over the roof. Midfield decks have openings at goal height. Shots and bludgeons bank off the concrete.
+Select **Summit Arena** for an open pitch or **Foundry Bando** for mirrored concrete towers and fly-through structures. Choose **Solo match** to preview both maps. **Continue** starts the match and saves the arena as the default for Test Flight and newly hosted lobbies. Back or Esc keeps the previous choice. The captain can switch the shared map before kickoff. Both goal approaches have a central tower in Foundry. Cut around the illuminated edges or climb over the roof. Midfield decks have openings at goal height. Shots and bludgeons bank off the concrete.
 
 ## Private online playtest
 

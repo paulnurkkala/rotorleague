@@ -92,7 +92,7 @@ function restoreMenu(){
 }
 let tiltUntil=0,fovUntil=0
 let award=null,boardUpdate=0
-let rematch=false,restartAt=0
+let playWhenReady=false,restartAt=0
 const replays=replayControls({
   enter(){
     hotkeys.close()
@@ -184,7 +184,7 @@ worker.onmessage=({data})=>{
     $('testFlight').disabled=map.disabled=teamSize.disabled=false
     ready=true;$('lan').disabled=$('start').disabled=false;$('controls').disabled=false
     $('notice').textContent=''
-    if(rematch){rematch=false;play()}
+    if(playWhenReady){playWhenReady=false;play()}
   }else if(!lan.active){
     soloFrame=data
     receive(data)
@@ -310,11 +310,29 @@ $('pause').oncancel=e=>{e.preventDefault();if(mode==='pause')play();else home()}
 $('quit').onclick=home
 $('resume').onclick=()=>{
   if(mode!=='end'){play();return}
-  rematch=true
+  playWhenReady=true
   home()
 }
 $('watch').onclick=()=>replays.review(mode,sticks())
-$('start').onclick=play
+const solo=$('solo'),soloForm=$('soloForm')
+const soloArenas=soloForm.elements.namedItem('arena')
+$('start').onclick=()=>{
+  soloArenas.value=map.value
+  solo.showModal()
+  solo.querySelector(':checked').focus()
+}
+$('soloBack').onclick=()=>solo.close()
+soloForm.onsubmit=e=>{
+  e.preventDefault()
+  if(!ready)return
+  solo.close()
+  if(map.value===soloArenas.value)return play()
+  // Wait for the worker to reset on the new map before starting the countdown.
+  enableAudio()
+  playWhenReady=true
+  map.value=soloArenas.value
+  map.onchange()
+}
 $('testFlight').onclick=()=>{
   practice=true
   play()
@@ -581,6 +599,28 @@ function createExhibition(module){
 }
 const homeFocus=new T.Vector3(3,14,-22),homeTarget=new T.Vector3()
 const pose={roll:0,pitch:0,yaw:0,lift:0,spin:0,last:0}
+// Capture both arenas once from the same angle, using the existing WebGL context.
+let previewsReady=false
+function previewArenas(){
+  const view=renderer.domElement
+  const width=Math.min(640,view.width,Math.floor(view.height*16/9)),height=Math.floor(width*9/16)
+  const preview=new T.PerspectiveCamera(56,16/9,.05,750)
+  preview.position.set(-23,27,47)
+  preview.lookAt(2,11,-16)
+  const viewport=renderer.getViewport(new T.Vector4())
+  const ratio=renderer.getPixelRatio()
+  renderer.setViewport(0,0,width/ratio,height/ratio)
+  for(const choice of soloArenas){
+    buildings.visible=choice.value==='1'
+    renderer.clear()
+    renderer.render(scene,preview)
+    const image=choice.nextElementSibling
+    image.getContext('2d').drawImage(view,0,view.height-height,width,height,0,0,image.width,image.height)
+  }
+  renderer.setViewport(viewport)
+  renderer.clear()
+  previewsReady=true
+}
 function renderHome(t){
   const dt=Math.min(.1,t-pose.last)
   pose.last=t
@@ -592,6 +632,7 @@ function renderHome(t){
   camera.lookAt(homeFocus)
   camera.rotation.z=-.075
   camera.updateProjectionMatrix()
+  if(solo.open&&!previewsReady)previewArenas()
   drawWorld(data,-1,false)
   renderer.render(scene,camera)
   renderer.clearDepth()

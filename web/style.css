@@ -287,3 +287,40 @@ html[data-playtest] #hero .kicker{color:var(--acid)}
   background:#c91f2ce8;border:.075em solid #ff494d;outline:.035em solid #ff4449;outline-offset:.055em;
   padding:.08em .14em .11em .19em;text-shadow:1px 2px #720415;box-shadow:0 .08em .24em #170b1c80
 }
+
+#solo{width:min(820px,94vw);padding:clamp(16px,3vw,32px);background:linear-gradient(150deg,#18253b,#0a101c 75%)}
+#solo h2{margin:14px 0 24px;font-size:clamp(31px,5vw,54px)}
+.arenas,.soloActions{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.arenas label{position:relative;background:#101a2b;border:2px solid #414f65;cursor:pointer;padding-bottom:16px}
+.arenas label:hover{border-color:#a7b7cd}
+.arenas label:has(:checked){border-color:var(--acid);background:#202c35}
+.arenas label:has(:focus-visible){outline:2px solid white;outline-offset:3px}
+.arenas canvas{position:static;display:block;height:auto;width:100%}
+.arenas input{position:absolute;right:13px;top:13px;margin:0;width:21px;height:21px;cursor:pointer}
+.arenas strong,.arenas small{display:block;margin:12px 14px 0}
+.arenas strong{font:700 clamp(21px,3vw,30px) Cond;letter-spacing:1px;text-transform:uppercase}
+.arenas :checked~strong{color:var(--acid)}
+.arenas small{color:#c4cfe0;margin-top:4px;font-size:14px}
+.soloActions{align-items:center;margin-top:22px}
+#soloBack{justify-self:start;color:#c4cfe0;font-size:19px;padding:10px}
+#soloBack:hover{color:white}
+#soloContinue{margin:0}
+#soloContinue:focus-visible{background:white}
+@media(max-width:580px){
+  .arenas{grid-template-columns:1fr;gap:10px}
+  .arenas label{padding:0;display:grid;grid-template-columns:32% 1fr}
+  .arenas canvas{grid-row:span 2;object-fit:cover;height:100%}
+  .arenas input{top:6px;left:6px;width:16px;height:16px}
+  .arenas strong,.arenas small{margin:8px 8px 0}
+  .arenas small{font-size:12px;margin:3px 8px 10px}
+  #soloContinue{gap:6px;padding:0 16px}
+}
+@media(max-height:520px){
+  #solo{padding:14px}
+  #solo h2{margin:6px 0 12px;font-size:32px}
+  .arenas canvas{max-height:30vh;object-fit:cover}
+  .arenas strong{margin-top:5px}
+  .arenas small{display:none}
+  .arenas label{padding-bottom:5px}
+  .soloActions{margin-top:10px}
+}

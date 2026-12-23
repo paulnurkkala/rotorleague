@@ -8,6 +8,7 @@ import {shotSound} from './shot-fx.js'
 import {getFov,setFov,configure,sticks,key,clearKeys,refreshMeters,pilot,adjustTilt} from './controls.js'
 import {hud} from './hud.js'
 import {NetworkReplay} from './replay.js'
+import {shootingLevels,quota,unlocked} from './shooting-practice.js'
 import {replayControls} from './replay-controls.js'
 import {goalEffects} from './replay-view.js'
 import {replayCamera} from './replay-camera.js'
@@ -53,7 +54,12 @@ const worker=new Worker('./worker.js',{type:'module'})
 let frame,soloFrame,mode='menu',ready=false,cage
 let sound=true,audio,motor,gain,shots,stadium,lastInput=''
 let wasRecover=false,wasPause=false,lastSent=0
-let practice=false,drillLevel=0
+const progressKey='rotor-shooting'
+function readProgress(){
+  const n=Number(localStorage.getItem(progressKey))
+  return Number.isInteger(n)&&n>=0&&n<=quota*shootingLevels.length?n:0
+}
+let practice=false,drillLevel=0,drillType='',progress=readProgress()
 const editor=tuner({apply:tuning=>send('tune',{tuning}),resume:play,exit:home})
 const netReplay=new NetworkReplay()
 const lan=multiplayer({
@@ -162,7 +168,7 @@ function init(){
   restartAt=0
   replays.reset()
   $('notice').textContent='Initializing flight controller…'
-  $('goaliePractice').disabled=$('testFlight').disabled=$('lan').disabled=$('start').disabled=true
+  $('training').disabled=$('testFlight').disabled=$('lan').disabled=$('start').disabled=true
   $('controls').disabled=true
   $('homeMap').textContent=map.selectedOptions[0].text.toUpperCase()
   map.disabled=teamSize.disabled=true
@@ -182,7 +188,7 @@ worker.onmessage=({data})=>{
     showFoundry=foundry(scene,data.blocks)
     init()
   }else if(data.ready){
-    $('goaliePractice').disabled=$('testFlight').disabled=map.disabled=teamSize.disabled=false
+    $('training').disabled=$('testFlight').disabled=map.disabled=teamSize.disabled=false
     ready=true;$('lan').disabled=$('start').disabled=false;$('controls').disabled=false
     $('notice').textContent=''
     if(playWhenReady){playWhenReady=false;play()}
@@ -193,11 +199,17 @@ worker.onmessage=({data})=>{
 }
 function receive(data,sharedGoal=false){
     if(data.drill){
+      const shooting=data.drill.kind==='shooting'
+      if(shooting&&data.drill.progress>progress){
+        progress=Math.max(readProgress(),data.drill.progress)
+        localStorage.setItem(progressKey,String(progress))
+      }
       if(mode==='play'&&sound){
         if(data.drill.result){
           if(!frame?.drill?.result){
             shots.stop()
-            tone(['SAVE','INTERCEPTION'].includes(data.drill.result)?760:105,.28)
+            const win=shooting?data.drill.result==='GOAL':['SAVE','INTERCEPTION'].includes(data.drill.result)
+            tone(win?760:105,.28)
           }
         }else if(frame?.drill&&data.world[0]>=frame.world[0])shots.update(data.world,frame.world,camera,0)
         else tone(350,.15)
@@ -254,7 +266,7 @@ function play(){
     return
   }
   begin(input)
-  send('play',{input,practice,drillLevel,botAim:Number(botAim.value)})
+  send('play',{input,practice,drillLevel,drillType,progress,botAim:Number(botAim.value)})
 }
 let session
 function record(kind){
@@ -262,12 +274,13 @@ function record(kind){
   const s=frame?.world,k=statsOffset(frame?.me??0)
   const data={...session,kind,tick:s?.[0]??0,blue:s?.[1]??0,orange:s?.[2]??0,
     stats:s?Array.from(s.slice(k,k+7)):Array(7).fill(0)}
-  if(session.mode==='goalie'){
+  if(session.mode==='goalie'||session.mode==='shooting'){
     const d=frame?.drill
     data.tick=d?.ticks??0
-    data.blue=d?.stops??0
-    data.orange=d?.goals??0
-    data.stats=d?[d.round,d.level,d.stops,d.goals,d.knockouts,d.streak,d.best]:Array(7).fill(0)
+    const shooting=session.mode==='shooting'
+    data.blue=(shooting?d?.goals:d?.stops)??0
+    data.orange=(shooting?d?.saves:d?.goals)??0
+    data.stats=d?[shooting?d.attempts:d.round,d.level,data.blue,data.orange,d.knockouts,d.streak,d.best]:Array(7).fill(0)
   }
   fetch('/events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),keepalive:true}).catch(()=>{})
   if(kind==='end')session=null
@@ -278,7 +291,7 @@ if(online){
 }
 function begin(input){
   if(online&&!session){
-    session={run:crypto.randomUUID(),mode:lan.playing?'online':drillLevel?'goalie':practice?'practice':'solo'}
+    session={run:crypto.randomUUID(),mode:lan.playing?'online':drillLevel?drillType:practice?'practice':'solo'}
     record('start')
   }
   enableAudio()
@@ -307,9 +320,13 @@ function pause(ended=false){
   if(drillLevel){
     const d=frame?.drill
     shots?.stop()
-    $('result').textContent='Goalie practice'
-    $('summary').textContent=d?'Level '+d.level+' · '+d.name+'   /   '+d.stops+' stops · '+d.goals+' goals · '+d.knockouts+' knockouts · Best streak '+d.best:'Preparing drill…'
-    $('tip').textContent='Face gold to catch it. Dodge violet, then get back in front of the shot. Press T to retry this play or R to recenter.'
+    const shooting=drillType==='shooting'
+    $('result').textContent=shooting?'Shooting practice':'Goalie practice'
+    const summary=!d?'':shooting?d.goals+' / '+d.attempts+' scored · '+d.saves+' saved':
+      d.stops+' stops · '+d.goals+' goals · '+d.knockouts+' knockouts'
+    $('summary').textContent=d?'Level '+d.level+' · '+d.name+'   /   '+summary+' · Best streak '+d.best:'Preparing drill…'
+    $('tip').textContent=shooting?'Score three goals to advance. Hold and release '+(pilot.radio?'your throw switch':'Space')+' to shoot. T restarts the attempt.':
+      'Face gold to catch it. Dodge violet, then get back in front of the shot. Press T to retry this play or R to recenter.'
     $('resume').textContent='Resume'
     $('repeatDrill').hidden=false
     document.querySelector('.replay-options').hidden=true
@@ -338,6 +355,7 @@ function home(){
   if(lan.active){lan.close();return}
   practice=false
   drillLevel=0
+  drillType=''
   $('repeatDrill').hidden=true
   document.querySelector('.replay-options').hidden=false
   $('pause').close();$('home').hidden=false;$('hud').hidden=true
@@ -370,14 +388,63 @@ soloForm.onsubmit=e=>{
   map.value=soloArenas.value
   map.onchange()
 }
-$('goaliePractice').onclick=()=>$('drillSetup').showModal()
-$('drillBack').onclick=()=>$('drillSetup').close()
+const training=$('trainingMenu'),setup=$('drillSetup')
+let practiceChoice='goalie'
+$('training').onclick=()=>{
+  progress=readProgress()
+  const level=unlocked(progress)
+  $('shootingRecord').textContent=progress===quota*shootingLevels.length?'All levels cleared':
+    progress?'Level 0'+level+' · '+(progress%quota)+'/'+quota+' goals':'Start 1v1'
+  training.showModal()
+}
+$('trainingBack').onclick=()=>training.close()
+function choosePractice(shoot){
+  practiceChoice=shoot?'shooting':'goalie'
+  $('drillTitleRole').textContent=shoot?'Shooting':'Goalie'
+  for(const name of ['Info','Rules','Levels']){
+    $('shoot'+name).hidden=!shoot
+    $('keeper'+name).hidden=shoot
+  }
+  $('keeperLevels').disabled=shoot
+  $('shootLevels').disabled=!shoot
+  if(shoot){
+    $('shotKey').textContent=pilot.radio?'your throw switch':'Space'
+    const choices=$('shootLevels')
+    choices.replaceChildren(choices.querySelector('legend'))
+    shootingLevels.forEach(({name,detail,seconds},i)=>{
+      const level=i+1,row=document.createElement('label')
+      const input=document.createElement('input'),title=document.createElement('b'),desc=document.createElement('span')
+      input.type='radio'
+      input.name='shotLevel'
+      input.value=level
+      input.disabled=level>unlocked(progress)
+      input.checked=level===unlocked(progress)
+      title.textContent='0'+level+'  '+name
+      desc.textContent=detail+(input.disabled?'':' · '+seconds+'s')
+      if(input.checked)desc.textContent+=' · '+Math.min(quota,progress-i*quota)+'/'+quota
+      row.append(input,title,desc)
+      choices.append(row)
+    })
+  }
+  training.close()
+  setup.showModal()
+  setup.querySelector('input:checked:enabled').focus()
+}
+$('shootingPractice').onclick=()=>choosePractice(true)
+$('goaliePractice').onclick=()=>choosePractice(false)
+$('drillBack').onclick=()=>{
+  setup.close()
+  $('training').click()
+  $(practiceChoice+'Practice').focus()
+}
+setup.oncancel=e=>{e.preventDefault();$('drillBack').click()}
 $('drillForm').onsubmit=e=>{
   e.preventDefault()
-  $('drillSetup').close()
-  drillLevel=Number($('drillForm').elements.level.value)
+  setup.close()
+  drillType=practiceChoice
+  drillLevel=Number(new FormData(e.currentTarget).get(drillType==='shooting'?'shotLevel':'level'))
   play()
-  if(mode!=='play')drillLevel=0
+  if(mode!=='play'){drillLevel=0;drillType=''}
 }
 $('repeatDrill').onclick=()=>{send('repeat');play()}
 $('testFlight').onclick=()=>{
@@ -397,7 +464,7 @@ configure(init)
 $('changes').onclick=()=>{$('history').showModal();$('history').scrollTop=0}
 let reportContext
 for(const button of document.querySelectorAll('.report'))button.onclick=()=>{
-  const modeName=mode==='menu'?'Menu':drillLevel?'Goalie':practice?'Practice':lan.playing?(online?'Online':'LAN'):'Solo'
+  const modeName=mode==='menu'?'Menu':drillType==='shooting'?'Shooting':drillLevel?'Goalie':practice?'Practice':lan.playing?(online?'Online':'LAN'):'Solo'
   reportContext={mode:modeName,tick:modeName==='Menu'?0:frame?.world[0]??0}
   $('sent').textContent=''
   $('feedback').showModal()

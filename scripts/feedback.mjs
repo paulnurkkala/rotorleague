@@ -20,7 +20,7 @@ export async function feedback(req,res,origin){
   }catch{return end(400)}
   const {comment,name,mode,category,tick}=data||{}
   if(typeof comment!=='string'||!comment.trim()||comment.length>1200||
-    typeof name!=='string'||name.length>32||!['Menu','Solo','LAN','Online','Practice','Goalie'].includes(mode)||
+    typeof name!=='string'||name.length>32||!['Menu','Solo','LAN','Online','Practice','Goalie','Shooting'].includes(mode)||
     !['Bug','Idea','Balance','Other'].includes(category)||!Number.isSafeInteger(tick)||tick<0)return end(400)
   const report={at:new Date().toISOString(),category,mode,tick,name:name.trim(),comment:comment.trim()}
   try{

@@ -23,5 +23,6 @@ test('private invite authenticates a pilot, rotates sessions and rejects anonymo
   const sample={run:'12345678-1234-1234-1234-123456789012',mode:'online',kind:'start',tick:0,blue:0,orange:0,stats:Array(7).fill(0)}
   assert.equal((await post(sample,'/events')).status,401)
   assert.equal((await post({...sample,mode:'solo'},'/events')).status,204)
+  assert.equal((await post({...sample,mode:'shooting'},'/events')).status,204)
   assert.equal((await post({...sample,mode:'goalie'},'/events')).status,204)
 })

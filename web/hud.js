@@ -267,17 +267,44 @@ export function hud(canvas,camera,data){
     c.save()
     c.fillStyle='#091325ec'
     c.fillRect(x-width/2,top,width,61)
-    text('LV '+d.level+'   /   '+d.name.toUpperCase()+'   /   PLAY '+d.round,x,top+18,'#d0ff33','bold 19px Cond')
-    text(d.stops+' STOP'+(d.stops===1?'':'S')+'    '+d.goals+' GOAL'+(d.goals===1?'':'S')+'    '+d.knockouts+' KO    '+d.streak+' STREAK',x,top+42,'#ecf2ff','500 '+(w<460?11:13)+'px Mono')
+    const shooting=d.kind==='shooting'
+    if(shooting){
+      const urgent=!d.released&&d.remaining<=2
+      const color=urgent?'#ff845e':'#d0ff33'
+      const left=x-width/2+15,right=x+width/2-15
+      c.shadowBlur=0
+      c.textAlign='left'
+      text('0'+d.level+'   /   '+d.name.toUpperCase(),left,top+18,'#d0ff33','bold 19px Cond')
+      const record=d.attempts?d.goals+' / '+d.attempts+' SCORED   ·   '+d.streak+' STREAK':(d.made===d.quota?'ALL LEVELS CLEAR':d.made+' / '+d.quota+' LEVEL GOALS')
+      text(record,left,top+42,'#dce6fa','500 '+(w<440?10:12)+'px Mono')
+      c.textAlign='right'
+      text(d.result?'':d.released?'IN FLIGHT':d.remaining.toFixed(1)+'s',right,top+18,color,'bold 19px Cond')
+      for(let i=0;i<d.quota;i++){
+        c.fillStyle=i<d.made?'#ffcf52':'#43506b'
+        c.fillRect(right-(d.quota-i)*20+2,top+38,16,7)
+      }
+      c.textAlign='center'
+      if(!d.result&&!d.released){
+        c.fillStyle=color
+        c.fillRect(x-width/2,top+60,width*d.remaining/d.limit,3)
+        const threat=d.threat&&state[weaponOffset(0)+6]===5&&state[100]>0
+        const chase=d.chase&&Math.hypot(state[76]-p[0],state[77]-p[1],state[78]-p[2])<14
+        if(threat||chase)text(threat?'BLUDGEON INBOUND':'DEFENDER CLOSING',x,top+83,threat?'#ffb0ff':'#ffbb86','bold 19px Cond')
+      }
+    }else{
+      text('LV '+d.level+'   /   '+d.name.toUpperCase()+'   /   PLAY '+d.round,x,top+18,'#d0ff33','bold 19px Cond')
+      text(d.stops+' STOP'+(d.stops===1?'':'S')+'    '+d.goals+' GOAL'+(d.goals===1?'':'S')+'    '+d.knockouts+' KO    '+d.streak+' STREAK',x,top+42,'#ecf2ff','500 '+(w<460?11:13)+'px Mono')
+    }
     if(d.result){
-      const win=d.result==='SAVE'||d.result==='INTERCEPTION'
+      const win=shooting?d.result==='GOAL':d.result==='SAVE'||d.result==='INTERCEPTION'
       const color=win?'#d0ff33':d.result==='KNOCKOUT'?'#ed97ff':'#ff805b'
       const y=h*.38
       c.fillStyle='#091325ed';c.fillRect(x-width/2,y-40,width,84)
       text(d.result,x,y-9,color,'italic 900 '+Math.min(36,w*.07)+'px Race')
-      text('NEXT PLAY    /    T TO RETRY',x,y+22,'white','500 13px Mono')
+      const next=d.promote?(d.next?'UP NEXT   /   '+d.next.toUpperCase():'ALL LEVELS CLEAR   /   KEEP GOING'):'NEXT PLAY    /    T TO RETRY'
+      text(next,x,y+22,'white','500 13px Mono')
       c.fillStyle=color;c.fillRect(x-width/2,y+41,width*d.rest/340,3)
-    }else{
+    }else if(!shooting){
       if(d.threat&&state[weaponOffset(0)+6]===5)text('BLUDGEON INBOUND',x,95,'#ffb0ff','bold 20px Cond')
       if(owner!==me&&!armed){
         c.fillStyle='#091325db';c.fillRect(x-147,h-49,294,34)

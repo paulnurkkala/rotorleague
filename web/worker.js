@@ -3,6 +3,7 @@ import {isGoalie,worldSize,respawn,corner,knockoutCount,heldWeapon,countdown} fr
 import {tuning} from './tuning.js'
 import {sights} from './snapshot.js'
 import {goaliePractice} from './goalie-practice.js'
+import {shootingPractice} from './shooting-practice.js'
 import {GoalRecorder} from './replay.js'
 
 const {module:arenaModule,instance:{exports:core}}=await WebAssembly.instantiateStreaming(fetch('./arena.wasm'))
@@ -98,7 +99,10 @@ onmessage=async({data})=>{
       case 'play':
         if(data.drillLevel&&!drill){
           input=data.input
-          drill=goaliePractice(core,world,()=>{flight.reset();queuedTap=false},data.drillLevel)
+          const reset=()=>{flight.reset();queuedTap=false}
+          drill=data.drillType==='shooting'
+            ?shootingPractice(core,world,reset,data.drillLevel,data.progress)
+            :goaliePractice(core,world,reset,data.drillLevel)
           send()
         }
         if(data.practice&&!practice){
@@ -129,6 +133,7 @@ onmessage=async({data})=>{
         break
       case 'pause':running=false;queuedTap=false;break
       case 'recover':
+        if(running&&drill?.status().kind==='shooting'){drill.repeat();send();break}
         if(running&&!drill?.status().result&&!world[4]&&!world[countdown]&&!world[respawn]&&!world[104]&&!world[116]){
           core.arena_recover(0)
           flight.reset()

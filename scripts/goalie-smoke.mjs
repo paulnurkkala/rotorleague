@@ -14,9 +14,10 @@ try{
     }
   })
   await p.goto('http://127.0.0.1:'+(process.env.PORT||5173))
-  await p.waitForSelector('#goaliePractice:enabled')
+  await p.waitForSelector('#training:enabled')
   await p.screenshot({path:'build/practice-home.jpg'})
   await p.selectOption('#map','1')
+  await p.click('#training:enabled')
   await p.click('#goaliePractice:enabled')
   await p.screenshot({path:'build/drill-setup.jpg'})
   await p.click('#drillBack')

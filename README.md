@@ -40,7 +40,25 @@ Open [localhost](http://127.0.0.1:5173). Set the PORT environment variable befor
 
 Setup downloads Zig 0.13.0 to .tools and a [pinned FPVsim checkout](https://github.com/protocol113/FPVsim/tree/913b5eebfc1a7bdfc7b37396b7067ea1f25b98e2) to .upstream. The build bundles the required flight modules locally. The firmware, dependencies, compilers, generated web files and native binaries stay outside version control.
 
-## Goalie practice
+## Training
+
+Choose **Training** on the main menu for either solo drill. Both run on Summit and leave your saved map alone. **T** retries the current play. **Esc** opens the practice summary.
+
+### Shooting practice
+
+You start with gold. Hold **Space** or the throw switch, aim beyond the white keeper and release toward the orange ring. The shot clock limits the release. A shot in flight has up to three more seconds to finish. Score three goals in each level to advance. Misses break your streak but keep the goals already earned. Your highest level and partial progress are saved in this browser. You can revisit any unlocked level. **R** also restarts a shooting attempt.
+
+| Level | Pressure | Shot clock |
+| --- | --- | ---: |
+| 1v1 | Moving keeper | 10 s |
+| Wide angles | Alternate starting wings | 8 s |
+| Breakaway | A defender chases you down | 7 s |
+| Crossfire | A bludgeon pilot lines up a shot | 6 s |
+| Overdrive | Wide starts, a chasing defender and a bludgeon | 5 s |
+
+After three goals in Overdrive, keep flying for a longer streak. Dev records shooting separately under `shooting` with elapsed simulation ticks and seven counters in order — completed attempts, level, goals, saves against, knockouts ending the attempt, current streak and best streak.
+
+### Goalie practice
 
 Start on any of five levels. Summit Arena keeps the shot lanes open without changing your saved map. Each level draws ten shuffled plays, randomly mirrored, before advancing. Level five reshuffles indefinitely. The 50 plays include direct finishes, cuts, fakes, banks, passing combinations and armed attackers. Bots lead moving receivers and release on the move. Their speed carries into passes and shots through the usual match physics.
 
@@ -81,6 +99,7 @@ While another pilot charges, a dashed gold or violet line shows their aim. A blu
 | Space | Hold and release to throw |
 | ↑ / ↓ | Raise or lower camera tilt in flight by one degree, saved automatically |
 | ← / → | Narrow or widen vertical FOV (50–130°, default 87°), also available in Test Flight tuning |
+| T | Retry the current training play |
 | ? | Toggle hotkeys while flying |
 | Hold Tab | Show live pilot standings |
 | R | Return to starting position and drop possession |
@@ -183,6 +202,7 @@ Bots use a reduced acceleration and velocity model with shared possession and co
 - After building, `node scripts/bot-bench.mjs` runs 32 seeded six-bot matches per aim level. Supply a positive match count for a shorter or longer comparison. The report separates charged gold throws from redirects and counts a multi-knockout bludgeon as one successful throw.
 - `node scripts/build.mjs --native` also builds the shared library under build/ and runs a native match check. The first native compilation may take several minutes.
 - With the server running, `node scripts/smoke.mjs` launches headless Edge, exercises keyboard play, checks a synthetic USB controller and saves screenshots under build/. Set BROWSER to chrome to use an installed Chrome instead. Match PORT to the running server.
+- `node scripts/shooting-smoke.mjs` checks the training menu, shooting with the keyboard, retry, saved progress and switching modes.
 - `node scripts/goalie-smoke.mjs` checks keeper practice passes, retries, automatic progression and returning to solo.
 - `node scripts/tune-smoke.mjs` tests free flight, saving and discarding a tune, persistence on reload, and returning to a timed solo match.
 - `node scripts/replay-smoke.mjs` runs a browser-only scoring fixture through the actual match and replay code. It checks camera selection, scrubbing, frozen match time, overtime, goal history, rematch and disabling automatic playback.

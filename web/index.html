@@ -37,7 +37,7 @@
 </select></label></div>
 <div class="actions"><button class="primary" id="lan" disabled>LAN lobby <svg viewBox="0 0 24 24"><path d="m5 4 8 8-8 8m8-16 8 8-8 8"/></svg></button>
 <button class="secondary" id="start" disabled>Solo match</button>
-<button class="secondary" id="goaliePractice" disabled>Goalie practice</button>
+<button class="secondary" id="training" disabled>Training</button>
 <button class="secondary" id="testFlight" disabled>Test flight</button>
 <button class="secondary" id="controls"><svg viewBox="0 0 24 24"><path d="M3 8h4m5 0h9M3 16h10m5 0h3"/><circle cx="9.5" cy="8" r="2.5"/><circle cx="15.5" cy="16" r="2.5"/></svg>Controls</button></div>
 <small id="testNote" hidden>DEV · Playtime, score and gameplay stats are recorded, including guest solo.</small>
@@ -46,12 +46,53 @@
 <footer><button class="link" id="showKeys">? Hotkeys</button><button class="link" id="changes">Changelog</button><button class="link report">Feedback</button><div class="row"><svg viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0q0 5-7 12-7-7-7-12Z"/><circle cx="12" cy="10" r="2.3"/></svg> <span id="homeMap">SUMMIT ARENA</span></div>
 <div class="row spec"><i></i>7″ PRO SPEC <i></i>6S <i></i>13K RPM</div></footer>
 </main>
+<dialog id="trainingMenu" aria-labelledby="trainingTitle">
+  <div class="kicker"><span></span> SUMMIT ARENA &nbsp; / &nbsp; SOLO</div>
+  <h2 id="trainingTitle">Training</h2>
+  <div class="trainingChoices">
+    <button id="shootingPractice">
+      <svg class="drillArt" viewBox="0 0 240 108" aria-hidden="true">
+        <g transform="translate(166 52) skewY(-8)">
+          <ellipse rx="32" ry="41" stroke-width="5"/><ellipse rx="26" ry="34" stroke-dasharray="11 5"/>
+          <path d="M-12 0h24M0-12v24M40 0h16M-56 0h16"/>
+        </g>
+        <path d="M-4 92Q70 63 166 52" stroke="#ffda73" stroke-dasharray="4 6"/>
+        <path d="M20 76l60-12m-50 27 54-16" opacity=".6"/>
+        <circle cx="96" cy="65" r="12" fill="#ffc943" stroke="#fff4b7"/>
+        <path d="M91 55q13 6 8 21M85 68l22-6" stroke="#fff4b7"/>
+      </svg>
+      <strong>Shooting practice</strong>
+      <small>Beat the keeper, then take on defenders and bludgeons.</small>
+      <span id="shootingRecord">Start 1v1</span>
+    </button>
+    <button id="goaliePractice">
+      <svg class="drillArt" viewBox="0 0 240 108" aria-hidden="true">
+        <circle cx="120" cy="56" r="46" stroke-width="5"/><circle cx="120" cy="56" r="40" stroke-dasharray="12 6"/>
+        <path d="M49 36H12m37 12H23m168 16h37m-37 12h26"/>
+        <g transform="translate(120 56) rotate(-13)" fill="#101b30" stroke-width="3">
+          <path d="M-25-15l50 30M-25 15l50-30" stroke="#f1f5ff" stroke-width="6"/>
+          <circle cx="-25" cy="-15" r="11"/><circle cx="25" cy="-15" r="11"/>
+          <circle cx="-25" cy="15" r="11"/><circle cx="25" cy="15" r="11"/>
+          <rect x="-10" y="-13" width="20" height="26" rx="5" fill="#ffcb4d" stroke="#fff4b7"/>
+        </g>
+      </svg>
+      <strong>Goalie practice</strong>
+      <small>Defend the blue ring against shots, passes and banks.</small>
+      <span>50 plays · 5 levels</span>
+    </button>
+  </div>
+  <button id="trainingBack" class="link">Back</button>
+</dialog>
 <dialog id="drillSetup" aria-labelledby="drillTitle">
   <form id="drillForm">
     <div class="kicker"><span></span> SUMMIT ARENA &nbsp; / &nbsp; SOLO</div>
-    <h2 id="drillTitle">Goalie <em>practice</em></h2>
-    <p>Defend the blue ring. Dodge violet shots and face gold to catch it. Move your blue dot toward the gold target on the ring. You start each play back in goal.</p>
-    <fieldset>
+    <h2 id="drillTitle"><span id="drillTitleRole">Goalie</span> <em>practice</em></h2>
+    <p id="keeperInfo">Defend the blue ring. Dodge violet shots and face gold to catch it. Move your blue dot toward the gold target on the ring. You start each play back in goal.</p>
+    <p id="shootInfo" hidden>Start with gold. Hold and release <b id="shotKey">Space</b> before the clock runs out. Aim past the white goalie into the orange ring.</p>
+    <fieldset id="shootLevels" hidden disabled>
+      <legend>Starting level</legend>
+    </fieldset>
+    <fieldset id="keeperLevels">
       <legend>Starting level</legend>
       <label><input type="radio" name="level" value="1" checked><b>01 &nbsp; Warm-up</b><span>Direct shots</span></label>
       <label><input type="radio" name="level" value="2"><b>02 &nbsp; Angles</b><span>Cuts, fakes and banks</span></label>
@@ -59,7 +100,8 @@
       <label><input type="radio" name="level" value="4"><b>04 &nbsp; Pressure</b><span>Bludgeon attacks</span></label>
       <label><input type="radio" name="level" value="5"><b>05 &nbsp; Overdrive</b><span>Fast combinations</span></label>
     </fieldset>
-    <p>10 shuffled plays per level. After level 5, keep practicing at full speed. Press T to retry a play or Esc to pause.</p>
+    <p id="shootRules" hidden>Three goals unlock the next level. Progress saves in this browser. Press T to retry or Esc to pause.</p>
+    <p id="keeperRules">10 shuffled plays per level. After level 5, keep practicing at full speed. Press T to retry a play or Esc to pause.</p>
     <div class="soloActions">
       <button type="button" id="drillBack" class="link">Back</button>
       <button class="primary" id="drillStart">Start practice</button>
@@ -99,7 +141,7 @@
 <dt>Yaw</dt><dd>Q E</dd>
 <dt>Climb / descend</dt><dd>Shift / Ctrl</dd>
 <dt>Charge and release</dt><dd>Hold Space</dd>
-<dt>Retry goalie play</dt><dd>T</dd>
+<dt>Retry training play</dt><dd>T</dd>
 <dt>Recover</dt><dd>R</dd>
 <dt>Camera tilt</dt><dd>↑ ↓</dd>
 <dt>Field of view</dt><dd>← narrower / → wider</dd>
@@ -114,6 +156,8 @@
 <dialog id="history" aria-label="Changelog">
 <form method="dialog"><button class="close icon" aria-label="Close">×</button></form>
 <h2>Change<em>log</em></h2>
+<h3>Dec 22 · Shooting practice</h3>
+<p>Open Training to attack or defend. Start one-on-one against a moving goalie and score three goals per level to unlock new challenges. Your browser saves shooting progress.</p>
 <h3>Dec 22 · Clearer Foundry replays</h3>
 <p>The sideline camera swings around the towers. Buildings between the camera and the ball or goal fade in Sideline and Goal cam. FPV keeps the pilot’s view.</p>
 <h3>Dec 22 · Goalie knockout bonus</h3>

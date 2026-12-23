@@ -354,3 +354,33 @@ html[data-playtest] #hero .kicker{color:var(--acid)}
   #drillSetup label{padding:5px}
   #drillSetup fieldset{margin-top:8px}
 }
+
+#trainingMenu{width:min(660px,94vw);padding:clamp(16px,3vw,32px);background:linear-gradient(150deg,#18253b,#0a101c 75%)}
+#trainingTitle{font-size:clamp(38px,6vw,54px);margin:14px 0 24px}
+.trainingChoices{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.trainingChoices button{--ink:#ff855e;display:grid;gap:10px;grid-template-rows:auto auto 1fr auto;text-align:left;justify-content:stretch;align-items:start;background:#101a2b;border:1px solid #44526b;padding:0 0 16px;overflow:hidden}
+#goaliePractice{--ink:#4ecaff}
+.trainingChoices button:hover,.trainingChoices button:focus-visible{border-color:var(--acid);background:#1b2b3d}
+.trainingChoices svg.drillArt{height:126px;width:100%;color:var(--ink);background:radial-gradient(ellipse at 54% 58%,color-mix(in srgb,var(--ink) 18%,#101724),#0b1422 80%);border-bottom:1px solid #ffffff20}
+.trainingChoices :is(strong,small,span){margin-inline:16px}
+.trainingChoices strong{font:italic 900 clamp(23px,4vw,30px)/1 Race;letter-spacing:0}
+.trainingChoices small{font:600 14px/1.4 Space;text-transform:none;color:#c5cfe0;letter-spacing:0}
+.trainingChoices span{font:500 12px Mono;color:var(--ink);margin-top:5px}
+.trainingChoices span::after{content:' ›';font-weight:bold}
+#trainingBack{margin-top:20px;font-size:19px;color:#c4cfe0}
+#trainingBack:hover{color:white}
+#drillSetup label:has(:disabled){cursor:default;color:#a1adc4;background:#0d1523;border-color:#2d394c}
+#drillSetup label:has(:disabled) span{color:#a1adc4}
+#drillSetup label:has(:disabled) span::after{content:'  ·  Locked';color:#8595af}
+#drillSetup fieldset[hidden]{display:none}
+#drillSetup input{accent-color:var(--acid)}
+#drillSetup p{color:#c5cfe0;line-height:1.45}
+@media(max-width:570px){
+  .trainingChoices{grid-template-columns:1fr}
+  .trainingChoices button{grid-template-columns:26% 1fr;grid-template-rows:auto auto auto;padding:0 0 8px;gap:6px}
+  .trainingChoices svg.drillArt{grid-row:1/4;height:100%;border-bottom:0}
+  .trainingChoices :is(strong,small,span){margin-inline:5px}
+  .trainingChoices strong{margin-top:10px}
+  .trainingChoices small{font-size:12px}
+  .trainingChoices span{font-size:11px}
+}

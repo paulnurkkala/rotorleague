@@ -141,3 +141,8 @@ Todo suite project: https://todo.thob.io/#/p/rotor-league (slug `rotor-league`).
 
 - Raised the sideline camera above the decks and brought it around the tower for the finish. In external replays, the view to gold and the scoring ring controls the opacity of individual slabs and their trim. Scrubbing is deterministic. FPV, map thumbnails and live play still use the solid batched geometry.
 - 81 tests passed. Checked staged shots around both towers in solo Chrome and a local two-client room, including camera changes, seek, skip and shared kickoff. Activated views01 on idle dev with the goalie bonus. Verified the browser files and running room against the build. Downloaded simulation awarded 80 for the goalie and 100 with gold. Stable unchanged. Next playtest the fade during close passes across midfield.
+
+## 2026-12-22 22:50 EST — Training and shooting practice
+
+- Training now holds goalie and shooting practice. Start with gold against a moving keeper. Three goals per level unlock wide angles, pursuit, violet pressure and a combined final stage. Summit drills preserve the regular map choice. Local progress includes partial sets. Added shooting to dev session stats and feedback.
+- 85 tests passed including all five levels, steals, saves, knockouts and a buzzer release. Chrome verified both training flows and a return to Foundry. Three goals in five real keyboard attempts unlocked Wide angles and the unlock persisted after reload. Deployed training01 on idle dev. Verified the live guest 1v1 and the event payload without recording synthetic stats. Stable unchanged. Next tune pressure with physical radio feedback.

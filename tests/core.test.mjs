@@ -784,3 +784,67 @@ test('seeker leads a moving rival once, preserves launch speed and ignores teamm
   assert.ok(capped>5.8&&capped<6.3)
   assert.equal(fire(24,0),0)
 })
+
+test('a quick return tackle flicks gold away, leaving other pilots free to catch',()=>{
+  function clash(seed,delay){
+    const {s,c,run}=setup()
+    c.arena_reset_seeded(63,seed)
+    positionForPlay(s,run)
+    s[3]=0
+    s.set([-22,0,16,-6,0,0],62)
+    run()
+    assert.equal(s[3],3)
+    s.set([-29,0,16,0,0,0],20)
+    s.set([-22,0,16,0,0,0],62)
+    run(delay-1)
+    s.set([-23,0,16,6,0,0],20)
+    s[72]=.5;s[71]=1
+    run()
+    return {s,run}
+  }
+  const early=clash(42,20)
+  assert.equal(early.s[3],-1,'quick reversal can dislodge during normal tackle protection')
+  // Hold gold inside the previous owner's reach to check the exact pickup delay.
+  for(let tick=1;tick<=70;tick++){
+    early.s.set([early.s[20]+.5,early.s[21],early.s[22],0,0,0],8)
+    early.run()
+    assert.equal(early.s[3],tick<70?-1:0)
+  }
+  const {s,run}=clash(42,125)
+  assert.equal(s[3],-1)
+  assert.equal(s[72],0)
+  assert.equal(s[141],-1)
+  assert.ok(Math.abs(s[12])>9&&s[13]>1)
+  assert.deepEqual(clash(42,125).s.slice(11,14),s.slice(11,14))
+  assert.notDeepEqual(clash(7,125).s.slice(11,14),s.slice(11,14))
+  assert.equal(clash(42,126).s[3],3,'ordinary tackle lock still applies')
+  // Put a third pilot directly in the loose ball's path.
+  const side=Math.sign(s[12])
+  s.set([s[8],side*3,s[10]+.6],34)
+  s.set([0,-side,0],125)
+  run(45)
+  assert.equal(s[3],1)
+})
+test('rapid return passes pop free on either team, ordinary passes and slower returns still work',()=>{
+  for(const other of [1,3])for(const delay of [0,130]){
+    const {s,run}=setup()
+    const k=20+other*14
+    s.set([0,0,16],20)
+    s.set([4,0,16],k)
+    s.set([-1,0,0],122+other*3)
+    s.set([-1,0,0],k+6)
+    s[3]=0
+    run()
+    s[30]=.6
+    for(let i=0;i<60&&s[3]!==other;i++)run()
+    assert.equal(s[3],other)
+    run(delay)
+    s[k+10]=.6
+    run(45)
+    assert.equal(s[3],delay?0:-1)
+    if(!delay){
+      assert.ok(Math.abs(s[12])>9)
+      assert.ok(s[13]>0)
+    }
+  }
+})

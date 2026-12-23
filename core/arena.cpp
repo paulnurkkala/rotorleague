@@ -13,6 +13,8 @@ unsigned external;
 int teamSize=3;
 bool practice, goldAtFloor, icingCredited;
 int immune, thrower, lock, lastCarrier;
+constexpr int exchangeTicks=125, flickCooldown=70;
+int previousHolder,exchangeTick;
 int receiver, passTicks;
 int cooldown[6], passTeam;
 int glancing[6], bumpGuard[6];
@@ -157,7 +159,7 @@ void kickoff(){
     }
   }
   for(int i=0;i<6;i++)openingCharge[i]=int(pick(580,1020));
-  game.owner=thrower=lastCarrier=-1;
+  game.owner=thrower=lastCarrier=previousHolder=-1;
   shooter=assistant=-1;
   plannedCharge=0;
   onTarget=false;
@@ -198,6 +200,8 @@ void save(int i){
   onTarget=false;
 }
 void take(int i,Vec incoming){
+  previousHolder=game.owner>=0?int(game.owner):thrower;
+  exchangeTick=int(game.tick);
   save(i);
   assistant=game.owner<0&&shooter>=0&&shooter!=i&&shooter/3==i/3?shooter:-1;
   shooter=-1;
@@ -425,6 +429,32 @@ float hitTime(Vec from,Vec to,Vec otherFrom,Vec otherTo,float range){
   float t=(-b-__builtin_sqrtf(disc))/aa;
   return t>=0&&t<=1?t:2;
 }
+// A -> B -> A within half a second of B taking possession. This also
+// covers a throw back after a tackle, without depending on the throw lock.
+bool quickReturn(int from,int to){
+  return from>=0&&from!=to&&previousHolder==to&&game.tick-exchangeTick<=exchangeTicks;
+}
+void flickLoose(int from,int to){
+  if(game.owner>=0){
+    game.ball=socket(game.pilots[from]);
+    game.pilots[from].charge=0;
+  }
+  Vec line=game.pilots[to].pos-game.pilots[from].pos;
+  line.z=0;
+  line=length(line)>.001f?unit(line):Vec{1,0,0};
+  // Scatter across the pair, not through one of the two catch volumes.
+  Vec flick=Vec{-line.y,line.x,0}*(pick(0,1)<.5f?-1.f:1.f);
+  flick=flick+line*pick(-.45f,.45f);
+  flick.z=pick(.24f,.56f);
+  game.velocity=unit(flick)*pick(13,18);
+  game.owner=previousHolder=thrower=lastCarrier=-1;
+  receiver=passTeam=-1;
+  immune=lock=passTicks=0;
+  plannedCharge=0;
+  spin={};
+  glancing[from]=glancing[to]=flickCooldown;
+  deflection(to);
+}
 void ballStep(){
   if(game.owner>=0){
     Pilot& p=game.pilots[int(game.owner)];
@@ -476,7 +506,8 @@ void ballStep(){
   Vec center=previous[next]+(hit.pos-previous[next])*first;
   Vec normal=unit(old+(game.ball-old)*first-center);
   if((practice||game.kickoffAge>750)&&held(next)<0&&dot(normal,game.facing[next])>=-.08f){
-    take(next,game.velocity);
+    if(quickReturn(thrower,next))flickLoose(thrower,next);
+    else take(next,game.velocity);
     return;
   }
   // Bump in the moving drone's frame. Move outside the catch
@@ -499,7 +530,7 @@ void destroyPilot(int i,int k,Vec impact,Vec contactPoint){
   const bool carrier=game.owner==i;
   if(carrier){
     game.owner=-1;
-    thrower=lastCarrier=-1;
+    thrower=lastCarrier=previousHolder=-1;
     receiver=passTeam=-1;
     passTicks=0;
     spin={};
@@ -683,9 +714,12 @@ void contact(int i,int j){
   if(closing<=0)return;
   int from=int(game.owner);
   bool rivals=sign(i)!=sign(j)&&!game.stun[i]&&!game.stun[j];
-  if(rivals&&!immune&&!tangled[i][j]&&closing>=2&&(from==i||from==j)){
+  if(rivals&&!tangled[i][j]&&closing>=2&&(from==i||from==j)){
     int to=from==i?j:i;
-    if(to!=lastCarrier||!lock){
+    if(quickReturn(from,to)){
+      flickLoose(from,to);
+      tangled[i][j]=true;
+    }else if(!immune&&(to!=lastCarrier||!lock)){
       game.pilots[from].charge=0;
       take(to,game.pilots[from].vel);
       lastCarrier=from;
@@ -1030,7 +1064,7 @@ RL Match* arena_test_flight(){
 RL void arena_recover(int slot){
   if(slot<0||slot>=6||game.restart||game.countdown||game.winner>=0||unavailable(slot)||game.bump[slot])return;
   dropWeapon(slot);
-  if(game.owner==slot){game.owner=-1;thrower=slot;lock=100;spin={};assistant=-1;}
+  if(game.owner==slot){game.owner=previousHolder=-1;thrower=slot;lock=100;spin={};assistant=-1;}
   spawn(slot);
 }
 RL void arena_step(){

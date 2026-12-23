@@ -120,3 +120,8 @@ Todo suite project: https://todo.thob.io/#/p/rotor-league (slug `rotor-league`).
 
 - Capture up to six seconds before the goal, slow down at the ring, and hold the actual scoring frame with a moving sideline or goal camera and two seconds of celebration. Short network recordings stretch to match the shared scoring beat. Server holds for 1,820 ticks (7.28 s). Space still skips locally.
 - 72 tests passed including wraparound, short network clips and kickoff timing. Chrome verified solo review, scrubbing, camera switching, local skip, shared kickoff and the final goal. Deployed longreplay01 to idle dev and checked live files and server timing. Stable unchanged.
+
+## 2026-12-22 22:25 EST — Quick exchange trial
+
+- A → B → A within 125 ticks of B taking gold now sends it sideways and up at 13–18 m/s, using the seeded simulation RNG. Return passes and new tackle contacts qualify. The pair cannot pick it back up for 70 ticks. Third pilots can contest immediately.
+- 74 tests passed, covering reproducible variation, contact protection, window boundaries, the pickup delay, third pilots, teammate and rival returns. Activated flick01 on idle dev. Verified public WASM and the running room's WASM match the tested build. Stable unchanged. Next playtest the half-second cutoff and scatter speed.

@@ -1,4 +1,6 @@
 import test from 'node:test'
+import * as T from 'three'
+import {replayCamera,replayOpacity} from '../web/replay-camera.js'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {mapId,worldSize,weaponOffset} from '../web/match.js'
@@ -59,4 +61,61 @@ test('only the captain chooses the arena, locked after kickoff',()=>{
   r.message(captain,{type:'start'},0)
   choose(captain,0)
   assert.equal(r.world[mapId],1)
+})
+
+test('Foundry replay cameras clear both mirrored sets of buildings, including on a seek',()=>{
+  const c=core(),s=new Float32Array(c.memory.buffer,c.arena_reset(63),worldSize)
+  c.arena_set_map(1)
+  const data=new Float32Array(c.memory.buffer,c.arena_obstacles(),6*c.arena_obstacle_count())
+  const blocks=[]
+  for(let i=0;i<data.length;i+=6){
+    const [n,x,y,d,w,h]=data.subarray(i,i+6)
+    const center=new T.Vector3(x,y,-n),half=new T.Vector3(w,h,d)
+    const box=new T.Box3().setFromCenterAndSize(center,half.clone().multiplyScalar(2))
+    blocks.push({box,center,half})
+  }
+  const cam=new T.PerspectiveCamera(),ray=new T.Ray(),hit=new T.Vector3()
+  for(const team of [0,1])for(const wing of [-1,1])for(const angle of [0,1]){
+    const sign=team===0?1:-1
+    const clip={team,samples:s.slice(),finish:5.28,duration:7.28}
+    clip.samples[8]=0
+    clip.samples[9]=wing
+    let blocked=0
+    function sample(time){
+      const u=Math.min(1,time/clip.finish)
+      s.set([50.8*sign*u,wing*18*Math.sin(Math.PI*u),16],8)
+      const sight=replayCamera(cam,s,clip,time,angle)
+      const alphas=[]
+      for(const {box,center,half} of blocks){
+        assert.ok(box.distanceToPoint(cam.position)>1)
+        const alpha=replayOpacity(sight,center,half)
+        alphas.push(alpha)
+        for(const target of [sight.ball,sight.goal]){
+          ray.origin.copy(cam.position)
+          ray.direction.subVectors(target,cam.position).normalize()
+          if(ray.intersectBox(box,hit)&&hit.distanceTo(cam.position)<target.distanceTo(cam.position)){
+            assert.ok(alpha<.05,'concrete between camera and play must fade')
+            blocked++
+          }
+        }
+      }
+      assert.ok(alphas.includes(1),'distant buildings stay solid')
+      return [...cam.position.toArray(),...cam.quaternion.toArray(),...alphas]
+    }
+    const paused=sample(1.35)
+    for(let t=0;t<clip.duration;t+=.04)sample(t)
+    assert.deepEqual(sample(1.35),paused)
+    assert.ok(blocked>0)
+  }
+})
+
+test('replay fades are gradual and stop at the ball and ring',()=>{
+  const v=(x,y,z)=>new T.Vector3(x,y,z)
+  const sight={eye:v(0,0,0),ball:v(0,0,-20),goal:v(20,0,0),radius:4.5}
+  const opacity=(x,z)=>replayOpacity(sight,v(x,0,z),v(1,1,1))
+  assert.ok(opacity(0,-10)<.05)
+  assert.ok(opacity(10,-4)<.05,'near edge of rim')
+  assert.ok(opacity(4,-10)>.1&&opacity(4,-10)<.9)
+  assert.equal(opacity(0,-30),1)
+  assert.equal(opacity(-10,0),1)
 })

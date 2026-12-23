@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {replayOpacity} from './replay-camera.js'
 import {group,mesh,box,glow,bake,flat,solid,texture,orange,blue} from './models.js'
 const tau=Math.PI*2
 function fieldMap(outline,wMetres,lMetres){
@@ -246,7 +247,7 @@ function bakeRing(ring){
 // Match the engine's north/east/up obstacle boxes exactly. All trim is paint
 // or shallow relief so gaps in the concrete can be flown at full speed.
 export function foundry(scene,blocks){
-  const site=group(scene),steel=solid(0x273342),rust=solid(0x9d5744)
+  const live=group(scene),replay=group(scene),steel=solid(0x273342),rust=solid(0x9d5744)
   const concrete=texture(512,512,(c,w,h)=>{
     c.fillStyle='#877f7f';c.fillRect(0,0,w,h)
     for(let y=0;y<512;y+=128)for(let x=0;x<512;x+=128){
@@ -277,6 +278,7 @@ export function foundry(scene,blocks){
     }
   })}))
   for(let k=0;k<blocks.length;k+=6){
+    const site=group(replay)
     const [north,x,y,depth,w,h]=blocks.subarray(k,k+6)
     const z=-north,light=flat(north<0?blue:north>0?orange:0xd0ff33)
     const meshBox=box(site,stone,x,y,z,2*w,2*h,2*depth)
@@ -302,7 +304,35 @@ export function foundry(scene,blocks){
       }
     }
   }
-  bake(site)
-  site.visible=false
-  return site
+  // Keep the live map batched by material. Only external replay cameras
+  // need separate slabs, including their signs, trim and painted edges.
+  const parts=replay.children.map(site=>{
+    bake(site)
+    const bounds=new T.Box3().setFromObject(site)
+    const center=bounds.getCenter(new T.Vector3())
+    const halfSize=bounds.getSize(new T.Vector3()).multiplyScalar(.5)
+    const surfaces=site.children.map(piece=>{
+      const paint=piece.material
+      mesh(live,piece.geometry.clone(),paint)
+      const faded=paint.clone()
+      faded.transparent=true
+      faded.depthWrite=false
+      return {piece,paint,faded}
+    })
+    return {center,halfSize,surfaces}
+  })
+  bake(live)
+  live.visible=replay.visible=false
+  return function showFoundry(active,sight){
+    live.visible=active&&!sight
+    replay.visible=active&&!!sight
+    if(!replay.visible)return
+    for(const part of parts){
+      const alpha=replayOpacity(sight,part.center,part.halfSize)
+      for(const {piece,paint,faded} of part.surfaces){
+        faded.opacity=alpha
+        piece.material=alpha===1?paint:faded
+      }
+    }
+  }
 }

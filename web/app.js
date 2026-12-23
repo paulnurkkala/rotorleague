@@ -9,7 +9,8 @@ import {getFov,setFov,configure,sticks,key,clearKeys,refreshMeters,pilot,adjustT
 import {hud} from './hud.js'
 import {NetworkReplay} from './replay.js'
 import {replayControls} from './replay-controls.js'
-import {goalEffects,replayCamera} from './replay-view.js'
+import {goalEffects} from './replay-view.js'
+import {replayCamera} from './replay-camera.js'
 import {matchSound} from './match-sound.js'
 
 const $=s=>document.getElementById(s)
@@ -20,7 +21,7 @@ map.onchange=()=>{
   localStorage.setItem('rotor-map',map.value)
   if(ready)init()
 }
-let buildings,exhibition
+let showFoundry,exhibition
 const teamSize=$('teamSize')
 if(localStorage.getItem('rotor-team-size')==='2')teamSize.value='2'
 teamSize.onchange=()=>{
@@ -178,7 +179,7 @@ worker.onmessage=({data})=>{
   if(data.dimensions){
     exhibition=createExhibition(data.arenaModule)
     cage=arena(scene,data.dimensions)
-    buildings=foundry(scene,data.blocks)
+    showFoundry=foundry(scene,data.blocks)
     init()
   }else if(data.ready){
     $('goaliePractice').disabled=$('testFlight').disabled=map.disabled=teamSize.disabled=false
@@ -552,6 +553,7 @@ function renderFlight(replay=null){
   const {quat:[w,x,y,z],world:s}=data
   const me=data.me??0,local=20+14*me
   const onboard=!replay||replay.view===2
+  let sight
   if(onboard){
     camera.position.set(s[local+1],s[local+2],-s[local])
     camera.quaternion.set(y,-z,-x,w).normalize().multiply(tilt.setFromAxisAngle(right,data.tilt))
@@ -561,17 +563,17 @@ function renderFlight(replay=null){
       camera.rotation.set(data.tilt,me<3?0:Math.PI,0,'YXZ')
     }
     camera.fov=getFov()
-  }else replayCamera(camera,s,replay.clip,replay.time,replay.view)
+  }else sight=replayCamera(camera,s,replay.clip,replay.time,replay.view)
   camera.updateProjectionMatrix()
-  drawWorld(data,me,onboard)
+  drawWorld(data,me,onboard,sight)
   if(replay)effects.update(replay.clip,s,replay.time)
   renderer.render(scene,camera)
   if(replay)return
   drawHud()
 }
-function drawWorld(data,me,onboard){
+function drawWorld(data,me,onboard,sight){
   const {world:s,quat:[w,x,y,z]}=data
-  buildings.visible=s[mapId]===1
+  showFoundry(s[mapId]===1,sight)
   cage.material.opacity=me<0?.044:.13
   for(let i=0;i<6;i++){
     const k=20+i*14,g=aircraft[i]
@@ -664,7 +666,7 @@ function previewArenas(){
   const ratio=renderer.getPixelRatio()
   renderer.setViewport(0,0,width/ratio,height/ratio)
   for(const choice of soloArenas){
-    buildings.visible=choice.value==='1'
+    showFoundry(choice.value==='1')
     renderer.clear()
     renderer.render(scene,preview)
     const image=choice.nextElementSibling

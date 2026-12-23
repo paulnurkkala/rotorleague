@@ -136,3 +136,8 @@ Todo suite project: https://todo.thob.io/#/p/rotor-league (slug `rotor-league`).
 
 - Scoring checks the active role at impact, before the crease transfers. The goalie bonus adds 40 to the usual 40 and stacks with the 20-point gold carrier bonus. Updated the HUD, standings and rules.
 - 79 tests passed, including both teams, waiting defenders and role transfer. Two local Chrome clients confirmed only the shooter received GOALIE KO +80. Deploy together with the replay visibility changes.
+
+## 2026-12-22 22:41 EST — Foundry replay visibility
+
+- Raised the sideline camera above the decks and brought it around the tower for the finish. In external replays, the view to gold and the scoring ring controls the opacity of individual slabs and their trim. Scrubbing is deterministic. FPV, map thumbnails and live play still use the solid batched geometry.
+- 81 tests passed. Checked staged shots around both towers in solo Chrome and a local two-client room, including camera changes, seek, skip and shared kickoff. Activated views01 on idle dev with the goalie bonus. Verified the browser files and running room against the build. Downloaded simulation awarded 80 for the goalie and 100 with gold. Stable unchanged. Next playtest the fade during close passes across midfield.

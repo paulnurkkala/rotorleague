@@ -2,33 +2,6 @@ import * as T from 'three'
 import {glow,blue,orange} from './models.js'
 import {worldSize,replayTail} from './match.js'
 
-const focus=new T.Vector3(),goal=new T.Vector3(),up=new T.Vector3(0,1,0)
-export function replayCamera(camera,s,clip,time,angle){
-  const side=clip.team===0?-1:1
-  const u=Math.min(1,time/clip.duration),pan=u*u*(3-2*u)
-  // The simulation freezes at the crossing. Keep the camera moving
-  // around the actual scoring frame while the goal burst plays out.
-  const tail=Math.max(0,(time-clip.finish)/replayTail)
-  const pull=tail*tail*(3-2*tail)
-  goal.set(0,s[18],side*s[17])
-  focus.set(s[9],s[10],-s[8])
-  if(angle===1){
-    // Behind the net, looking through the ring toward the shooter.
-    camera.fov=74
-    camera.position.set(side*pull*2,s[18]+1.5+pull,side*(s[17]+9+pull*2))
-    focus.lerp(goal,.93)
-  }else{
-    const start=clip.samples,wing=start[9]>0?-1:1
-    const portrait=camera.aspect<1
-    camera.fov=(portrait?83:66)-pan*10
-    camera.position.set(wing*(20-pan*9),s[18]+12-8*pan,
-      side*(s[17]-20)-(1-pan)*side*Math.min(38,Math.max(0,s[17]-side*(-start[8]))))
-    camera.position.sub(goal).applyAxisAngle(up,side*wing*.32*pull).add(goal)
-    focus.lerp(goal,portrait?.09:.26)
-  }
-  camera.lookAt(focus)
-}
-
 // Drive the trail and fragments from replay time so they also run
 // backwards when scrubbing. None of this writes to the match state.
 export function goalEffects(scene){

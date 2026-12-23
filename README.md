@@ -90,6 +90,8 @@ While another pilot charges, a dashed gold or violet line shows their aim. A blu
 
 After a goal the simulation stops for an instant replay. The camera follows up to six seconds of play, slows down at the ring and holds the scoring frame for a two-second celebration. Short multiplayer clips slow down to keep the scoring moment synchronized. The replay shows the scorer, any assist, the score and the ball speed at the ring. The match clock stays stopped until the next kickoff.
 
+On Foundry the sideline camera starts above the decks and swings in for the finish. In Sideline and Goal cam, building sections fade as they come between the camera and the ball or ring. FPV and live play keep the buildings solid.
+
 | Replay action | Keyboard | Controller or radio |
 | --- | --- | --- |
 | Cycle sideline, goal cam and your recorded FPV view | C | Recover |

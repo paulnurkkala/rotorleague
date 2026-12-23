@@ -29,7 +29,7 @@ Open [the local lobby](http://127.0.0.1:5177) on the host. Have guests refresh t
 
 ## Joining a friend's match
 
-If somebody is already hosting, ask for the **LAN lobby** link. Open it in a desktop browser on the same network. Choose **Controls** first if using a transmitter. Then choose **LAN lobby**, enter a unique pilot name and press **Join lobby**. Guests only need the browser.
+If somebody is already hosting, ask for the **LAN lobby** link. Open it in a desktop browser on the same network. Check **Your input** before joining. Press a button or move a stick to reveal a controller. Use **Xbox 360 preset** or **Mode 2 wizard**, verify the meters and press **Save & use controller**. For multiple devices, use **Controls** to select one. If controller access is unavailable, try the link in desktop Chrome or Edge, or use the keyboard. The roster shows each pilot’s input source. Leave and rejoin to change it. Then choose **LAN lobby**, enter a unique pilot name and press **Join lobby**. Guests only need the browser.
 
 ## Set up one host
 

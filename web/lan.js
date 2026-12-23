@@ -1,4 +1,4 @@
-import {pilot,sticks} from './controls.js'
+import {pilot,sticks,lobbyInput} from './controls.js'
 import {names} from './match.js'
 import {unpack} from './snapshot.js'
 
@@ -12,9 +12,27 @@ export function multiplayer({audio,receive,waiting,quit}){
   const send=msg=>{
     if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(msg))
   }
+  let offline=false
+  function checkInput(){
+    const state=lobbyInput(!!socket)
+    const label='Your input · '+state.source+(state.offline?' disconnected':'')
+    if($('localInput').textContent!==label)$('localInput').textContent=label
+    if($('inputHint').textContent!==state.hint)$('inputHint').textContent=state.hint
+    $('inputCheck').classList.toggle('warning',state.warning)
+    $('inputSetup').hidden=!!socket
+    $('shortcuts').hidden=!state.setup
+    $('useXbox').hidden=!state.xbox
+    if(me>=0&&offline!==state.offline){
+      offline=state.offline
+      send({type:'connection',offline})
+    }
+  }
+  setInterval(()=>{if(lobby.open)checkInput()},250)
+  $('options').addEventListener('close',()=>{if(lobby.open)checkInput()})
   function close(reason){
     const prev=socket
     socket=null
+    offline=false
     prev?.close()
     me=-1
     playing=false
@@ -42,6 +60,7 @@ export function multiplayer({audio,receive,waiting,quit}){
         waiting()
         lobby.showModal()
       }
+      checkInput()
       $('joinForm').hidden=true
       $('roster').hidden=false
       $('team').textContent=me<3?'Your team · Blue':'Your team · Orange'
@@ -53,6 +72,7 @@ export function multiplayer({audio,receive,waiting,quit}){
         const row=document.createElement('li'),badge=document.createElement('small')
         row.textContent=names[i]
         badge.textContent=!name?'BOT':(i===me?'YOU ':'')+(data.captain===i?'CAPTAIN':'')
+        if(name)badge.textContent=[badge.textContent.trim(),data.sources?.[i]||'Unknown'].filter(Boolean).join('\n')
         if(i===me)row.className='self'
         if(!name)row.className='bot'
         row.append(badge)
@@ -68,6 +88,7 @@ export function multiplayer({audio,receive,waiting,quit}){
   $('lan').onclick=async()=>{
     $('format').textContent=$('teamSize').value+'V'+$('teamSize').value
     status('Choose a name to join. You can take a bot’s seat during a match.')
+    checkInput()
     lobby.showModal()
     $('callsign').select()
     try{
@@ -107,9 +128,10 @@ export function multiplayer({audio,receive,waiting,quit}){
     const url=new URL('/room',location.href)
     url.protocol=location.protocol==='https:'?'wss:':'ws:'
     const ws=socket=new WebSocket(url)
+    checkInput()
     ws.binaryType='arraybuffer'
     const timeout=setTimeout(()=>{if(socket===ws&&me<0)close('No response. Check your LAN connection and retry.')},12000)
-    ws.onopen=()=>{if(socket===ws)send({type:'join',name,rates:pilot.rates,tuning:pilot.tuning,tilt:input.tilt,teamSize:Number($('teamSize').value)})}
+    ws.onopen=()=>{if(socket===ws)send({type:'join',name,source:lobbyInput(false).source,rates:pilot.rates,tuning:pilot.tuning,tilt:input.tilt,teamSize:Number($('teamSize').value)})}
     ws.onmessage=({data})=>{
       if(socket!==ws)return
       if(typeof data==='string'){

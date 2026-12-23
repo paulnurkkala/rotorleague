@@ -19,7 +19,12 @@ test('shared room handles teams, synchronized flight, a goal, results, departure
   const core=new WebAssembly.Instance(wasm).exports
   const match=room(core),s=match.world
   const a=match.join(peer(),'A',await createFlight(),.3)
-  const b=match.join(peer(),'B',await createFlight(),.3)
+  const b=match.join(peer(),'B',await createFlight(),.3,3,'USB radio')
+  assert.equal(b.ws.status.sources[0],'Unknown')
+  match.message(b,{type:'connection',offline:true})
+  assert.equal(a.ws.status.sources[3],'Disconnected')
+  match.message(b,{type:'connection',offline:false})
+  assert.equal(a.ws.status.sources[3],'USB radio')
   assert.equal(a.slot,0)
   assert.equal(b.slot,3)
   let t=performance.now()

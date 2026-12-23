@@ -181,6 +181,12 @@ footer{bottom:3vh}.spec i{width:2px;height:2px}main{background:linear-gradient(#
 #callsign{height:51px;background:#070e19;border:1px solid #50617d;padding:0 12px}
 #callsign:focus{outline:1px solid var(--acid)}
 #join{width:auto;padding-inline:20px;margin:0;font-size:18px}
+#inputCheck{margin:0 0 16px;padding:6px 14px 12px;background:#ffffff09;border-left:3px solid var(--acid);font:500 16px/1.3 Cond;color:#bccbe0}
+#inputCheck .row{justify-content:space-between;gap:10px;flex-wrap:wrap}
+#inputCheck strong{color:white;font:700 19px Cond}
+#inputCheck.warning{border-color:#ffc267;color:#ffd08c}
+#shortcuts .link{padding-bottom:0}
+.teams small{white-space:pre-line;flex-shrink:0}
 #lanStatus{min-height:22px}
 .invite{border-top:1px solid var(--line);padding-top:15px}
 #networks{display:block;margin-top:8px;max-width:100%}

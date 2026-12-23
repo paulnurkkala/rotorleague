@@ -47,6 +47,14 @@
   <button id="leaveRoom" class="close icon" aria-label="Leave lobby">×</button>
   <div class="kicker"><span></span> SUMMIT ARENA &nbsp; / &nbsp; <b id="format">3V3</b></div>
   <h2 id="lobbyTitle">LAN <em>lobby</em></h2>
+  <section id="inputCheck">
+    <div class="row"><strong id="localInput"></strong><button class="link" id="inputSetup">Controls</button></div>
+    <div id="inputHint" role="status"></div>
+    <div class="row" id="shortcuts" hidden>
+      <button class="link" id="useXbox">Xbox 360 preset</button>
+      <button class="link" id="useWizard">Mode 2 wizard</button>
+    </div>
+  </section>
   <form id="joinForm">
     <label for="callsign">Pilot name</label>
     <div class="join-row"><input id="callsign" maxlength="16" placeholder="Enter your name" required autocomplete="off"><button class="primary" id="join">Join lobby</button></div>

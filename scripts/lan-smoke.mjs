@@ -26,6 +26,26 @@ async function client(origin,name){
   await p.waitForSelector('#lan:enabled')
   await p.selectOption('#quality','fast')
   await p.click('#lan')
+  if(name==='North'){
+    await p.evaluate(()=>{
+      const pad={id:'Xbox 360 Controller',mapping:'standard',index:0,axes:[0,0,0,0],buttons:Array.from({length:16},()=>({value:0}))}
+      Object.defineProperty(navigator,'getGamepads',{value:()=>{
+        if(window.blocked)throw new DOMException('Blocked','SecurityError')
+        return window.unplugged?[]:[pad]
+      }})
+      window.blocked=true
+    })
+    await p.waitForFunction(()=>document.querySelector('#inputHint').textContent.includes('Chrome or Edge'))
+    await p.evaluate(()=>window.blocked=false)
+    await p.waitForSelector('#useWizard:visible')
+    assert.match(await p.textContent('#inputHint'),/Keyboard is still active/)
+    await p.click('#useWizard')
+    await p.waitForSelector('#guide:visible')
+    await p.keyboard.press('Escape')
+    await p.click('#useXbox')
+    await p.click('#save')
+    await p.waitForFunction(()=>document.querySelector('#localInput').textContent.includes('Gamepad'))
+  }
   await p.fill('#callsign',name)
   await p.click('#join')
   await p.waitForSelector('#roster:visible, #hud:visible')
@@ -35,6 +55,12 @@ try{
   const a=await client(host,'North')
   const b=await client(guest,'South')
   await a.waitForFunction(()=>rosterData.pilots.includes('South'))
+  assert.match(await b.textContent('#blue'),/Gamepad/)
+  assert.match(await a.textContent('#orange'),/Keyboard/)
+  await a.evaluate(()=>window.unplugged=true)
+  await b.waitForFunction(()=>rosterData.sources[0]==='Disconnected')
+  await a.evaluate(()=>window.unplugged=false)
+  await b.waitForFunction(()=>rosterData.sources[0]==='Gamepad')
   assert.equal(await a.evaluate(()=>rosterData.me),0)
   assert.equal(await b.evaluate(()=>rosterData.me),3)
   assert.equal(await b.isVisible('#kickoff'),false)

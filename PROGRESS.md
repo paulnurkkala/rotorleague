@@ -1,0 +1,64 @@
+# Rotor League — progress journal
+
+Todo suite project: https://todo.thob.io/#/p/rotor-league (slug `rotor-league`). Call `project_brief` for it at the start of work.
+
+## 2026-12-22 09:10 — Local install on the Mac
+
+**Done**
+- Cloned to `~/Documents/rotorleague` at `7a58d33` (Linode and GitHub agree).
+- Remotes: `linode` = `root@linode:/srv/git/rotor-league.git` (authoritative; `master` tracks `linode/master`), `origin` = GitHub mirror. SSH to `root@linode` works from this Mac.
+- `npm ci`, `npm run setup` (FPVsim pin `913b5ee` into `.upstream`, Zig 0.13.0 into `.tools`), `npm test`: 46 of 46 pass. Node 26.5, npm 11.17, Python 3.14, arm64.
+- `npm start` serves http://127.0.0.1:5173. A solo 3v3 match loaded and rendered, no console errors.
+- Claude desktop launch config: `~/Downloads/.claude/launch.json` (name `rotorleague`, runs `npm --prefix … start`).
+
+**State**
+- Working tree clean apart from this file, which is untracked. Nothing committed or pushed.
+- Not checked: LAN mode (`npm run lan`, port 5177), controller/radio calibration, joining from a second machine, `scripts/*-smoke.mjs`.
+
+**Decisions**
+- Per the project's 2026-12-21 decision and AGENTS.md: pull from and push to the Linode first; GitHub is only a mirror.
+
+**Open questions**
+- Should PROGRESS.md be committed to the repo or stay local (or be added to `.gitignore`)?
+- No Desktop launcher was made for this folder yet.
+
+**Next steps**
+- `npm start` (solo) or `npm run lan` (hosting) from the repo root; `git pull --ff-only linode master` before working.
+- Open to-dos in the Todo project: playtest with a physical FPV transmitter; try the Option C throw.
+
+## 2026-12-22 10:30 — Updated to bf89d78 and hosting LAN
+
+**Done**
+- `git pull --ff-only linode master`: 7a58d33 → bf89d78 (Linode and GitHub agree). `npm ci`, `npm run setup`, `npm test`: 52 of 52 pass.
+- Stopped the earlier `npm start` server (5173). LAN server running via the Claude desktop launch config `rotorleague-lan` (`npm run lan`, port 5177); opened http://127.0.0.1:5177 in the default browser.
+- Invite address on Wi-Fi (en0): http://192.168.1.47:5177 (answers HTTP 200 from this Mac). The server also lists 10.21.165.38 and 192.168.2.1 on other adapters.
+- Checked in the browser, no console errors: Test flight (flies, Esc opens the Flight Controller tune panel), 2v2 solo match starts, Controls → Controller / Radio opens and waits for USB input, LAN lobby dialog shows name field, Join lobby and the invite-address picker.
+
+**State**
+- Working tree clean apart from this untracked file. Nothing committed or pushed.
+- Not checked on this build: starting a 3v3 match (it is the default option; ran on 7a58d33), the calibration wizard itself (no controller connected), joining the lobby, a guest from a second machine, macOS firewall prompt for Node.
+
+**Next steps**
+- Guests must be on the same Wi-Fi and refresh the invite link; this build changed the match data format, so every browser needs the same build.
+- The LAN server stops when the Claude session's preview server is stopped; outside Claude, run `npm run lan` from the repo root.
+
+## 2026-12-22 11:52 — LAN playtest: "nobody can move" traced to controller setup
+
+**Found**
+- Guests reached the lobby on http://192.168.1.83:5177 (Wi-Fi address changed from .47; server restarted to pick it up). The picker defaults to the 10.21.165.38 adapter (feth, looks like ZeroTier), which guests on Wi-Fi cannot use.
+- Server is not the cause: a 4-pilot scripted match against a private test server ran at 250 ticks/s and every pilot moved ~90 m in 8 s; host firewall is off.
+- Controller profiles live in browser localStorage per site address, so every guest on the LAN address starts on KEYBOARD with no calibration. They must do Controls → Controller / Radio → Save & use controller before joining.
+- The LAN address is plain HTTP (not a secure context). Chromium still exposes the Gamepad API there; Firefox and Safari do not, so those guests cannot use a controller at all.
+
+**Not verified**
+- No real controller was tested from a guest machine.
+
+**Ideas (not done)**
+- Show the active input source in the lobby and warn when a gamepad is connected but the profile is keyboard; offer the Xbox preset in one click; make the address picker prefer the default-route adapter.
+
+## 2026-12-22 20:41 EST — LAN input setup and roster
+
+- Confirmed Windows has no pending work. Both remotes matched bf89d78 before development. Started tracking this journal.
+- Added local input guidance, controller access and keyboard warnings, Xbox preset and Mode 2 shortcuts before joining, and roster input labels with disconnect updates. Change profiles before joining so the server loads the correct tune.
+- All 52 tests passed. Chrome LAN smoke passed on loopback with a simulated Xbox controller, simulated blocked access, wizard entry, preset save, disconnect/reconnect, shared keyboard flight, late join and solo return.
+- Next, verify full calibration with a physical transmitter and a second computer on Wi-Fi, including Firefox and Safari. Invite selection and network changes remain on hold. Pending approval to push.

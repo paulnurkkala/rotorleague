@@ -8,9 +8,33 @@ if(pilot.axes&&!pilot.bindings){
   pilot.bindings=pilot.axes.map((a,i)=>manual(/^b/.test(a)?a:'a'+a,pilot.reversed[i])).concat(null,null)
 }
 const down=new Set()
-function devices(){
-  try{return [...(navigator.getGamepads?.()||[])].filter(g=>g&&g.connected!==false)}
-  catch{return []}
+const blocked='Controller access unavailable. Try this link in desktop Chrome or Edge, or use the keyboard.'
+function readDevices(){
+  try{return [...navigator.getGamepads()].filter(g=>g&&g.connected!==false)}
+  catch{return null}
+}
+const devices=()=>readDevices()||[]
+export function lobbyInput(joined){
+  const list=readDevices()
+  const source=pilot.radio?(pilot.spring?'Gamepad':'USB radio'):'Keyboard'
+  const offline=pilot.radio&&!sticks()
+  const setup=!joined&&list?.length===1&&!pilot.radio
+  let hint,warning=false
+  if(!list){
+    hint=blocked
+    warning=true
+  }else if(offline){
+    hint='Reconnect your controller or '+(joined?'leave the lobby to change controls.':'choose Keyboard in Controls.')
+    warning=true
+  }else if(pilot.radio){
+    hint=(pilot.assisted?'Assisted':'Acro')+' · '+pilot.id
+  }else if(list.length){
+    hint='Controller detected. Keyboard is still active. '+(joined?'Leave the lobby to switch.':'Choose a setup and press Save & use controller.')
+    warning=true
+  }else{
+    hint='WASD to steer · Q/E to yaw · Shift/Ctrl for altitude · Space to throw. For a controller, press a button or move a stick.'
+  }
+  return {source,offline,hint,warning,setup,xbox:setup&&list[0].axes.length>=4&&isGamepad(list[0])}
 }
 const profileKey=g=>'rotor-calibration:'+layout(g)
 const rows=[]
@@ -98,7 +122,7 @@ function discover(force=false){
   }
 }
 function openController(){
-  if(!navigator.getGamepads)$('plug').textContent='This browser cannot read controllers here. Try a desktop browser with gamepad support or use keyboard controls.'
+  $('plug').textContent=readDevices()?'Connect a controller or USB radio and press a button or move a stick.':blocked
   selected=null
   discover(true)
 }
@@ -225,6 +249,9 @@ export function configure(onSave){
   }
   $('controls').onclick=()=>open(pilot.radio||devices().length>0)
   $('source').onclick=()=>open(true)
+  $('inputSetup').onclick=()=>open(true)
+  $('useXbox').onclick=()=>{open(true);if(current())$('xbox').click()}
+  $('useWizard').onclick=()=>{open(true);if(current())calibrate()}
   $('save').onclick=()=>{
     if(page==='keyboard')pilot.radio=false
     else if(page==='review'){

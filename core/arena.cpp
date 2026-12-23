@@ -34,7 +34,7 @@ float aimSpread,aimDelay;
 bool tangled[6][6];
 Vec cameraUp[6],spin;
 float plannedCharge;
-int entered[2][6];
+int entered[6];
 int openingPickup[6],openingCharge[6];
 int shooter,assistant;
 bool onTarget;
@@ -107,11 +107,12 @@ void crease(){
   for(int end=0;end<2;end++){
     Vec goal={end?game.goalX:-game.goalX,0,game.goalZ};
     int first=-1;
-    for(int i=0;i<6;i++){
-      int& since=entered[end][i];
+    // Blue defends -X and Orange defends +X. Attackers never join the queue.
+    for(int i=end*3;i<end*3+teamSize;i++){
+      int& since=entered[i];
       if(game.respawn[i]||length(game.pilots[i].pos-goal)>3*game.goalR){since=0;continue;}
       if(!since)since=int(game.tick);
-      if(first<0||since<entered[end][first])first=i;
+      if(first<0||since<entered[first])first=i;
     }
     game.goalies[end]=first;
   }
@@ -173,10 +174,8 @@ void kickoff(){
   game.ball={0,lane,game.goalZ+7.5f};
   game.velocity={};
   spin={};
-  for(int end=0;end<2;end++){
-    game.goalies[end]=-1;
-    for(int& t:entered[end])t=0;
-  }
+  for(float& keeper:game.goalies)keeper=-1;
+  for(int& t:entered)t=0;
   for(int k=0;k<6;k++){
     auto& w=weapon(k);
     if(w.fireTick&&game.tick-w.fireTick<5000){w.armed=0;w.owner=-2;}
@@ -534,7 +533,7 @@ void disarm(int k){
 }
 float bludgeonSpeed(float charge){return 48+42*charge;}
 // Playtest assist for human throws. Bots already lead their targets in ai().
-constexpr float seeker=.10f;
+constexpr float seeker=.20f;
 Vec bludgeonAim(int i){
   const Pilot& p=game.pilots[i];
   Vec aim=unit(p.aim),best=aim;
@@ -563,7 +562,7 @@ Vec bludgeonAim(int i){
     best=ray;
     alignment=score;
   }
-  return unit(aim+limit((best-aim)*seeker,.034f));
+  return unit(aim+limit(best-aim,.34f)*seeker);
 }
 void bludgeonStep(int k,Vec oldBall){
   Bludgeon& b=weapon(k);
@@ -781,6 +780,14 @@ int screen(int team,int& defender){
 void ai(int i,int chaser,int mark){
   Pilot& p=game.pilots[i];
   const Plan& plan=plans[i/3];
+  // In triples, swap the default keeper's assignment with whoever took the crease.
+  // Chasing, receiving and carrying the ball still take priority.
+  const int keeperSlot=int(game.goalies[i/3]);
+  int role=i%3;
+  if(teamSize==3&&keeperSlot>=0){
+    if(keeperSlot==i)role=2;
+    else if(role==2)role=keeperSlot%3;
+  }
   float side=sign(i);
   Vec goal={side*game.goalX,plan.shotY,game.goalZ+plan.shotZ};
   Vec target,follow={};
@@ -863,11 +870,11 @@ void ai(int i,int chaser,int mark){
       follow=limit(game.velocity,16);
       follow.z-=gravity*clamp(d/12,.15f,.7f);
     }
-  }else if(i%3==2){
+  }else if(role==2){
     target={-side*(game.goalX-plan.sweep),clamp(game.ball.y*.35f,-6,6),game.goalZ+clamp((game.ball.z-game.goalZ)*.35f,-4,4)};
   }else{
     const bool attack=game.owner>=0&&sign(int(game.owner))==side;
-    float wing=plan.wing*(i%3==0?-1:1);
+    float wing=plan.wing*(role==0?-1:1);
     float lead=14, width=12;
     if(attack){
       switch(plan.run){
@@ -878,13 +885,14 @@ void ai(int i,int chaser,int mark){
       }
     }
     target={clamp(game.ball.x+side*lead,-38,38),wing*width,clamp(game.ball.z+plan.height,5,game.height-4)};
+    if(keeperSlot>=0&&keeperSlot!=i)target.x=side*maxf(target.x*side,-game.goalX+4*game.goalR);
   }
   target.z=maxf(.85f,target.z);
   if(game.owner!=i){
     // A receiver can look back while continuing its run. A keeper
     // watches the play instead of facing its station.
     bool receiving=i==receiver&&(passTicks||game.owner>=0);
-    bool keeper=i%3==2&&mark<0&&i!=chaser&&!opening;
+    bool keeper=role==2&&mark<0&&i!=chaser&&!opening;
     p.aim=unit((receiving||keeper?game.ball:target)-p.pos);
   }
   if(held(i)>=0&&game.kickoffAge>=openingCharge[i]){
@@ -915,7 +923,7 @@ void ai(int i,int chaser,int mark){
       p.aim=track(i,gap+enemy.vel*(lead*sight.lead)+offset);
       p.hold=p.charge<weaponCharge[i]||dot(game.facing[i],p.aim)<.95f;
     }
-  }else if(held(i)<0&&!opening&&game.owner!=i&&i!=chaser&&i!=receiver&&i%3!=2&&mark<0&&plan.run==Wing){
+  }else if(held(i)<0&&!opening&&game.owner!=i&&i!=chaser&&i!=receiver&&role!=2&&mark<0&&plan.run==Wing){
     // An unassigned winger can peel off for a nearby pickup.
     float best=19;
     for(int k=0;k<6;k++){

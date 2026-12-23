@@ -299,26 +299,54 @@ test('six stationary bludgeons cover both sidelines at goal height',()=>{
   }
   assert.deepEqual(sites,new Set(['-48,-27','-48,27','48,-27','48,27','0,-27','0,27']))
 })
-test('either team can claim a crease, waiting pilots inherit it and catch at double range',()=>{
-  const {s,run}=setup()
-  for(let i=0;i<6;i++)s.set([0,i*4,24],20+14*i)
-  run()
-  s[3]=-1
-  s.set([0,0,38,0,0,0],8)
-  s.set([44,0,16],20)
-  run()
-  s.set([44,6,16],62)
-  run()
-  assert.equal(s[325],0)
-  s.set([30,0,16],20)
-  run()
-  assert.equal(s[325],3)
-  s.set([41.5,6,16,0,0,0],8)
-  run()
-  assert.equal(s[3],3)
-  s.set([30,6,16],62)
-  run()
-  assert.equal(s[325],-1)
+test('only defenders queue for each crease and inherit double reach in entry order',()=>{
+  for(const end of [0,1]){
+    const {s,run}=setup()
+    const side=end?1:-1,home=end*3,attacker=3-home
+    const place=(i,x,y)=>s.set([side*x,y,16,0,0,0],20+14*i)
+    for(let i=0;i<6;i++)place(i,0,i*4)
+    s.set([0,0,38,0,0,0],8)
+    run()
+    place(attacker,44,0)
+    run()
+    assert.equal(s[324+end],-1)
+    s.set([side*46.5,0,16,0,0,0],8)
+    run()
+    assert.equal(s[3],-1,'attacker has ordinary reach')
+    place(home+1,44,-6)
+    run()
+    place(home,44,6)
+    run()
+    assert.equal(s[324+end],home+1)
+    place(home+1,30,-6)
+    run()
+    assert.equal(s[324+end],home)
+    s.set([side*41.5,6,16,0,0,0],8)
+    run()
+    assert.equal(s[3],home)
+    place(home,30,6)
+    run()
+    assert.equal(s[324+end],-1,'attacker cannot inherit the role')
+  }
+})
+test('the usual keeper bot moves upfield behind a teammate in goal and returns when needed',()=>{
+  for(const end of [0,1])for(const map of [0,1]){
+    const {c,s,run}=setup()
+    c.arena_set_map(map)
+    const side=end?1:-1,home=3*end,bot=home+2,k=20+14*bot
+    for(let i=0;i<6;i++)s.set([0,i*4,16,0,0,0],20+14*i)
+    s[3]=home+1
+    s.set([side*48,0,16],20+14*home)
+    run()
+    s.set([side*44,5,16],k)
+    c.arena_set_external(bot,0)
+    run(650)
+    assert.equal(s[324+end],home)
+    assert.ok(side*s[k]<32,'bot vacates the covered goal')
+    s[20+14*home]=side*20
+    run(1150)
+    assert.equal(s[324+end],bot,'bot covers the vacated goal')
+  }
 })
 test('front contact bumps gold on the last protected tick then catches normally',()=>{
   const {s,p,run}=setup()
@@ -633,8 +661,12 @@ test('bot aim depends on range, pressure and selected level, with no release-tim
       clearLane(s)
       const pos=[50-distance,0,16.82]
       if(pressured)s.set([pos[0]-1,3,16],62)
+      // Settle the staged positions before presenting the ball. Otherwise the
+      // defender can sweep through it while teleporting from the kickoff lane.
       p.set(pos)
-      s.set(pos,8)
+      s.set([0,0,38,0,0,0],8)
+      run()
+      s.set([pos[0]+.5,0,pos[2],0,0,0],8)
       run()
       assert.equal(s[3],0)
       p[12]=3
@@ -726,7 +758,8 @@ test('seeker leads a moving rival once, preserves launch speed and ignores teamm
     assert.ok(Math.abs(Math.hypot(...v)-90)<.001)
     return v[1]
   }
-  assert.ok(Math.abs(fire(0,9)-.9)<.02)
-  assert.ok(Math.abs(fire(8,30))<3.15)
+  assert.ok(Math.abs(fire(0,9)-1.8)<.02)
+  const capped=fire(8,30)
+  assert.ok(capped>5.8&&capped<6.3)
   assert.equal(fire(24,0),0)
 })

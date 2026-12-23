@@ -93,3 +93,9 @@ Todo suite project: https://todo.thob.io/#/p/rotor-league (slug `rotor-league`).
 - Solo match now opens two selectable previews rendered once from the actual arena geometry. Back or Esc cancels. Continue remembers the home map and waits for a fresh simulation when switching arenas. Rematches stay on the same map.
 - Added a solo map switch and cancellation check to the Test Flight smoke script and updated the other solo entry points in browser tests. All 66 tests and five local Chrome checks passed.
 - Published only dev HTML, CSS and JS. Verified all three files and ran both solo arenas as a guest on rldev in Chrome with test stats suppressed. Checked 390×844, 740×360 and 1280×720 layouts, keyboard selection and persistence. Stable unchanged.
+
+## 2026-12-22 22:08 EST — Home creases, keeper rotation and seeker tuning
+
+- Only defenders can claim or inherit goalie status. In 3v3 a bot assigned to goal trades field roles with a teammate who takes the crease. Active ball challenges still have priority. Human bludgeon lead increased to 20% at release with roughly 4° maximum correction, keeping the same targeting cone and post-release flight.
+- Added tests for both goals, inheritance, normal attacker reach, keeper rotation and return on both maps and the stronger seeker. Separated setup teleports from ball presentation in the shooting drill so the defender cannot collide with gold while being placed.
+- 67 tests passed. Checked both arenas in Test Flight, doubles and triples, plus a two-seed benchmark per difficulty. Activated defenders01 on idle dev and verified browser WASM and service directory. Stable unchanged. Next check how the stronger lead feels against real pilots.

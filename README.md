@@ -8,7 +8,7 @@ A 2v2 or 3v3 FPV drone sport for solo or LAN play. Five minutes of regulation ar
 
 After setup, run `npm run lan` on one host. Open [the host game](http://127.0.0.1:5177), choose **LAN lobby**, enter a name and share the **Invite pilots** link. Friends open that link on the same subnet in a desktop browser. The first pilot starts the match and sets bot aim. Players are assigned to the smaller team. Blue shoots at orange and orange shoots at blue.
 
-Choose **2v2** or **3v3** on the home screen before solo play or creating a lobby. The captain can change **Team size** before kickoff. The shared lobby allows four pilots in doubles or six in triples. Doubles fields one center and one wing per side and keeps all six bludgeons. Bots occupy unclaimed seats. Join during play to take a bot seat, including its match stats. If a pilot disconnects a bot takes over. Esc opens a personal menu while the server keeps playing. Multiplayer goals have a four-second replay window followed by the shared kickoff countdown. Each pilot can cycle views with C or skip locally with Space. The server controls the clock. After the result screen the lobby returns for another match. Replay scrubbing, goal history and full pause are available in solo.
+Choose **2v2** or **3v3** on the home screen before solo play or creating a lobby. The captain can change **Team size** before kickoff. The shared lobby allows four pilots in doubles or six in triples. Doubles fields one center and one wing per side and keeps all six bludgeons. Bots occupy unclaimed seats. Join during play to take a bot seat, including its match stats. If a pilot disconnects a bot takes over. Esc opens a personal menu while the server keeps playing. Multiplayer goals have a 7.28-second replay window followed by the shared kickoff countdown. Each pilot can cycle views with C or skip locally with Space. The server controls the clock. After the result screen the lobby returns for another match. Replay scrubbing, goal history and full pause are available in solo.
 
 For a trusted local network only. The host uses HTTP and WebSockets on loopback and private IPv4 interfaces. There are no accounts or passwords. Use `LAN_IP` to select one private interface. Keep this server off the public internet.
 
@@ -88,7 +88,7 @@ While another pilot charges, a dashed gold or violet line shows their aim. A blu
 
 ## Replays and rematches
 
-After a goal the simulation stops for an instant replay. The camera follows the final 3.2 seconds of play and slows down at the ring. The replay shows the scorer, any assist, the score and the ball speed at the ring. The match clock stays stopped until the next kickoff.
+After a goal the simulation stops for an instant replay. The camera follows up to six seconds of play, slows down at the ring and holds the scoring frame for a two-second celebration. Short multiplayer clips slow down to keep the scoring moment synchronized. The replay shows the scorer, any assist, the score and the ball speed at the ring. The match clock stays stopped until the next kickoff.
 
 | Replay action | Keyboard | Controller or radio |
 | --- | --- | --- |

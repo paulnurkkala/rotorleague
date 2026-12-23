@@ -124,7 +124,7 @@ export function room(core){
     }
     if(phase!=='live')return
     // Bound catch-up after host sleep. A goal freezes all clients for
-    // the shared four-second instant replay. Nobody can pause somebody else's clock.
+    // the shared instant replay. Nobody can pause somebody else's clock.
     clock=Math.max(clock,now-80)
     const tick=world[0],before=world[countdown]
     while(now-clock>=4){

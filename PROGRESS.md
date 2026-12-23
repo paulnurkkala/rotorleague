@@ -115,3 +115,8 @@ Todo suite project: https://todo.thob.io/#/p/rotor-league (slug `rotor-league`).
 
 - Replaced stationary shooting marks with continuous runs and cutting receivers. The sight leads each moving pass target and compensates for inherited velocity, spin, drag and bank loss. Attacker models lean through turns.
 - 71 tests and the practice Chrome check passed. All 100 mirrored runs completed their passes and scored against an open net, with every gold release above 4 m/s. Deployed rolling01 including the carrier bonus. Verified live pass and shot speeds around 8 m/s in Chrome. Stable remains pinned.
+
+## 2026-12-22 22:22 EST — Longer replays
+
+- Capture up to six seconds before the goal, slow down at the ring, and hold the actual scoring frame with a moving sideline or goal camera and two seconds of celebration. Short network recordings stretch to match the shared scoring beat. Server holds for 1,820 ticks (7.28 s). Space still skips locally.
+- 72 tests passed including wraparound, short network clips and kickoff timing. Chrome verified solo review, scrubbing, camera switching, local skip, shared kickoff and the final goal. Deployed longreplay01 to idle dev and checked live files and server timing. Stable unchanged.

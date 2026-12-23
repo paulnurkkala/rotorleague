@@ -1,6 +1,13 @@
 // Float offsets for the match snapshot shared with core/arena.h.
 export const worldSize=330, respawn=216, killer=222, corner=228, knockoutCount=233
-export const mapId=329,multiplayerReplayTicks=1000
+export const mapId=329
+// The room and clients must agree on the scoring beat and the next kickoff.
+export const replayLeadTicks=1500,replayTail=2,replaySlow=.65,replayFast=1.25
+export function replayLeadTime(seconds){
+  const slow=Math.min(seconds,replaySlow)
+  return (seconds-slow)/replayFast+slow/replaySlow
+}
+export const multiplayerReplayTicks=Math.round(250*(replayLeadTime(replayLeadTicks/250)+replayTail))
 export const iceTick=326,icePilot=327,iced=328
 export const countdown=290,overtime=291
 export const lane=281,kickoffAge=287,scorer=288,assister=289

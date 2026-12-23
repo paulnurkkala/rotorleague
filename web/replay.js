@@ -1,8 +1,7 @@
-import {countdown,worldSize,respawn,weaponCount,weaponOffset,scorer,assister} from './match.js'
+import {replayLeadTicks,replayLeadTime,replaySlow,replayFast,replayTail,multiplayerReplayTicks,countdown,worldSize,respawn,weaponCount,weaponOffset,scorer,assister} from './match.js'
 
-// Record at 62.5 Hz on the simulation clock. Keep just over three seconds
-// of samples in the worker, copying them out only when a goal is confirmed.
-const stride=worldSize+5, capacity=201, hz=250
+// Record at 62.5 Hz. Reserve one extra sample for the exact goal tick.
+const stride=worldSize+5, capacity=replayLeadTicks/4+1, hz=250
 export class GoalRecorder {
   buffer=new Float32Array(capacity*stride)
   reset(){this.head=0;this.count=0}
@@ -37,7 +36,7 @@ export class NetworkReplay {
     const tick=world[0]
     if(this.frames.at(-1)?.world[0]===tick)return
     this.frames.push(frame)
-    while(this.frames[0].world[0]<tick-800)this.frames.shift()
+    while(this.frames[0].world[0]<tick-replayLeadTicks)this.frames.shift()
     if(!world[4])return
     if(this.frames.length<2){this.reset();return}
     const samples=new Float32Array(this.frames.length*stride)
@@ -48,16 +47,20 @@ export class NetworkReplay {
       samples[k+worldSize+4]=tilt
     })
     this.reset()
-    return {...goalClip(samples),me}
+    // A fast goal or a late join may leave less footage. Stretch that
+    // pilot's lead-in so the ring crossing stays on the shared clock.
+    const clip=goalClip(samples)
+    const duration=multiplayerReplayTicks/hz,finish=duration-replayTail
+    return {...clip,me,rate:clip.finish/finish,finish,duration}
   }
 }
 
 export function goalClip(samples){
   const last=samples.length-stride,s=samples.subarray(last)
   const seconds=(s[0]-samples[0])/hz
-  const slow=Math.min(seconds,.52)
-  const finish=(seconds-slow)/1.25+slow/.65
-  return {samples,last,seconds,slow,finish,duration:finish+.88,
+  const slow=Math.min(seconds,replaySlow)
+  const finish=replayLeadTime(seconds)
+  return {samples,last,seconds,slow,finish,duration:finish+replayTail,
     team:s[6],scorer:s[scorer],assist:s[assister],blue:s[1],orange:s[2],
     remaining:s[7],tick:s[0],speed:Math.round(Math.hypot(s[11],s[12],s[13])*3.6)}
 }
@@ -66,8 +69,8 @@ export function goalClip(samples){
 // player IDs, timers, possession or the score. Do not sweep across respawns.
 export function replayFrame(clip,time,out=new Float32Array(stride)){
   const {samples,last,finish,slow}=clip
-  const before=Math.max(0,finish-time)
-  const tick=Math.max(samples[0],clip.tick-hz*(Math.min(slow,before*.65)+Math.max(0,before-slow/.65)*1.25))
+  const before=Math.max(0,finish-time)*(clip.rate??1)
+  const tick=Math.max(samples[0],clip.tick-hz*(Math.min(slow,before*replaySlow)+Math.max(0,before-slow/replaySlow)*replayFast))
   let left=0,right=last/stride
   while(left<right){
     const mid=Math.ceil((left+right)/2)

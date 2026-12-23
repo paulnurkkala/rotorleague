@@ -67,13 +67,34 @@ const halo=texture(128,128,c=>{
   for(const [t,a] of [[0,1],[.14,.53],[.4,.15],[1,0]])g.addColorStop(t,'rgba(255,255,255,'+a+')')
   c.fillStyle=g;c.fillRect(0,0,128,128)
 })
+// A short, tapered wake behind each lime blade tip. All four hubs share
+// this geometry, mirrored for the two clockwise props.
+function propTrails(){
+  const points=[],colors=[],indices=[]
+  for(let k=0;k<3;k++){
+    for(let s=0;s<=24;s++){
+      const t=s/24,a=k*Math.PI*2/3-t,halfWidth=.034-.024*t
+      const n=points.length/3
+      for(const r of [.913-halfWidth,.913+halfWidth]){
+        points.push(r*Math.sin(a),-.01,r*Math.cos(a))
+        colors.push(1,1,1,(1-t)**1.3)
+      }
+      if(s)indices.push(n-2,n-1,n,n,n-1,n+1)
+    }
+  }
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,4))
+  geometry.setIndex(indices)
+  return geometry
+}
 // Showroom model. Nose points toward +Z.
 export function racer(parent){
   const drone=group(parent), chassis=group(drone)
   const black=solid(0x10151c,.28),carbon=solid(0x252c35,.45),rubber=solid(0x121315,0)
   const alloy=solid(0x788393,.72,.26),silver=solid(0xc1c9ca,.6,.33),copper=solid(0xd75d21,.5)
   const neon=solid(0xcaff16,.14),lit=flat(0xe7ff71),white=solid(0xe7ebe7),red=solid(0xf43d16)
-  const props=[]
+  const props=[],trails=propTrails()
   const stripe=texture(256,256,c=>{
     c.fillStyle='#15181d';c.fillRect(0,0,256,256)
     for(let i=0;i<32;i++)for(let j=0;j<32;j++){
@@ -116,9 +137,10 @@ export function racer(parent){
     cyl(hub,black,0,.013,0,.128,.068)
     cyl(hub,silver,0,.074,0,.078,.059,6)
     cyl(hub,black,0,.111,0,.038,.032)
+    const phase=.25*i+.5*j
     for(let k=0;k<3;k++){
       const blade=group(hub)
-      blade.rotation.y=k*Math.PI*2/3+.25*i+.5*j
+      blade.rotation.y=k*Math.PI*2/3+phase
       // A +Z blade turning around +Y travels toward +X. Raise its leading edge.
       blade.rotation.z=hub.userData.spinDirection*.28
       const shape=new T.Shape()
@@ -130,6 +152,13 @@ export function racer(parent){
       box(blade,neon,.013,-.01,.913,.145,.025,.053)
     }
     bake(hub)
+    hub.trail=mesh(hub,trails,new T.MeshBasicMaterial({
+      color:lime,vertexColors:true,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide
+    }))
+    hub.trail.rotation.y=phase
+    hub.trail.scale.x=hub.userData.spinDirection
+    // The tips can be edge-on when banking. Light the same motor bell.
+    hub.beacon=glow(hub.trail,lime,1.15,0,-.1,0,0)
   }
   // Stacked carbon plates, spacers, flight controller, VTX and battery.
   for(const y of [-.12,.05,.53])box(chassis,carbon,0,y,0,.78,.07,1.98,.04)

@@ -590,6 +590,12 @@ function drawWorld(data,me,onboard){
     else if(q&&q.some(Boolean))g.quaternion.set(q[2],-q[3],-q[1],q[0]).normalize().multiply(noseFlip)
     else g.rotation.set(-Math.asin(Math.max(-1,Math.min(1,s[axis+2]))),
       Math.atan2(s[axis+1],-s[axis]),stun*Math.PI*2+jolt*Math.sin(jolt*10)*.8,'YXZ')
+    if(data.drill&&i>=3){
+      // Lean the visible frame through the turn independently of the shot sight.
+      const yaw=g.rotation.y
+      g.rotation.z=-.04*(s[k+4]*Math.cos(yaw)+s[k+3]*Math.sin(yaw))
+      g.rotation.x+=.025*(s[k+4]*Math.sin(yaw)-s[k+3]*Math.cos(yaw))
+    }
   }
   for(let i=0;i<weaponCount;i++){
     if(s[weaponOffset(i)+6]===-2)weapons[i].g.visible=false

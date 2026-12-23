@@ -10,7 +10,7 @@ export const plays=[
   play('Center line',[[-22,0,17]],[0,0],.38),
   play('High float',[[-24,0,22]],[0,2.7],.32),
   play('Low drive',[[-23,0,11]],[0,-2.7],.42),
-  play('Near post',[[-22,9,17]],[2.8,0],.43),
+  play('Near post',[[-22,9,17]],[2.5,0],.48),
   play('Across goal',[[-23,10,18]],[-2.7,0],.46),
   play('Rising diagonal',[[-25,7,10]],[-1.9,2.1],.41),
   play('Down the seam',[[-21,8,23]],[1.6,-2.2],.46),
@@ -25,7 +25,7 @@ export const plays=[
   play('Far corner',[[-25,21,21]],[-2.2,2.1],.75),
   play('Inside out',[[-27,12,19]],[2.7,1.2],.66,{cut:-11}),
   play('Reverse sweep',[[-25,-5,16]],[2.8,-1],.72,{cut:14}),
-  play('Stop and pop',[[-32,2,20]],[-1.5,-2.7],.59,{delay:130}),
+  play('Delayed cut',[[-32,2,20]],[-1.5,-2.7],.59,{delay:130}),
   play('Pump fake',[[-31,9,14]],[-1.8,2.4],.71,{fake:true}),
   play('Wall return',[[-24,22,17]],[0,0],1,{bank:true}),
 
@@ -82,8 +82,6 @@ export function deck(start=0,random=Math.random){
 }
 
 const slot=i=>20+i*14
-const clamp=t=>Math.min(1,Math.max(0,t))
-const smooth=t=>t*t*(3-2*t)
 function direction(from,to){
   const d=to.map((v,k)=>v-from[k])
   const length=Math.hypot(...d)||1
@@ -96,26 +94,33 @@ function look(s,i,aim){
 
 // Use the same WASM flight predictor as the match. Correct for drag, spin
 // and the loss of lateral speed on a bank. The actual release stays physical.
-function aimAt(core,s,i,to,charge,bank){
+function aimAt(core,s,i,intercept,charge,bank){
   const k=slot(i),from=[s[k],s[k+1],s[k+2]-.82]
-  const target=to.slice()
-  if(bank){
-    const wall=Math.sign(from[1])*34.2
-    target[1]=wall+(wall-to[1])/.85
+  const speed=12+26*charge,velocity=s.slice(k+3,k+6)
+  // Estimate time and lead in the moving shooter's frame before refining
+  // against actual physics. A moving receiver may cut across the shot.
+  let t=.6,aim
+  for(let n=0;n<5;n++){
+    const target=intercept(t).slice()
+    if(bank){
+      const wall=Math.sign(from[1])*34.2
+      target[1]=wall+(wall-target[1])/.85
+    }
+    const travel=(1-Math.exp(-.45*t))/.45
+    const gap=target.map((v,j)=>v-from[j]-.65*velocity[j]*travel)
+    t=-Math.log(Math.max(.265,1-.45*Math.hypot(...gap)/speed))/.45
+    aim=direction([0,0,0],gap)
   }
-  const speed=12+26*charge
-  let t=-Math.log(1-.45*Math.hypot(...target.map((v,j)=>v-from[j]))/speed)/.45
   const old=s[k+10]
   s[k+10]=charge
-  const aim=direction(from,target)
   for(let n=0;n<5;n++){
     const unit=direction([0,0,0],aim)
     look(s,i,unit)
     const hit=new Float32Array(core.memory.buffer,core.arena_preview(i,t),3)
     const travel=(1-Math.exp(-.45*t))/.45
-    const error=to.map((v,j)=>(v-hit[j])*(bank&&j===1?-1/.85:1))
+    const error=intercept(t).map((v,j)=>(v-hit[j])*(bank&&j===1?-1/.85:1))
     for(let j=0;j<3;j++)aim[j]=unit[j]+error[j]/(speed*travel)
-    t=Math.min(2.98,t+error.reduce((sum,v,j)=>sum+v*unit[j],0)/(speed*Math.exp(-.45*t)))
+    t=Math.max(.05,Math.min(2.98,t+error.reduce((sum,v,j)=>sum+v*unit[j],0)/(speed*Math.exp(-.45*t))))
   }
   s[k+10]=old
   return direction([0,0,0],aim)
@@ -126,7 +131,7 @@ function aimAt(core,s,i,to,charge,bank){
 export function goaliePractice(core,s,resetFlight,level=1,draw=deck(level-1)){
   const stats={round:0,stops:0,goals:0,knockouts:0,streak:0,best:0,ticks:0}
   const b=weaponOffset(0)
-  let current,route,target,stage,start,aim,result,rest,release,flightTime,approach,crossing
+  let current,route,runs,target,stage,aim,result,rest,release,flightTime,approach,crossing
   function next(repeat=false){
     if(!repeat){current=draw();stats.round++}
     const {play,mirror,level}=current
@@ -149,6 +154,22 @@ export function goaliePractice(core,s,resetFlight,level=1,draw=deck(level-1)){
     rest=flightTime=0
     stage=0
     approach=460-level*38
+    // Stations mark the intended release point, not a waiting position.
+    // Each runner keeps advancing, cutting and changing height through the pass.
+    let at=approach
+    runs=route.map(([x,y,z],j)=>{
+      if(j){
+        const prev=route[j-1]
+        const distance=Math.hypot(x-prev[0],y-prev[1],z-prev[2])
+        at+=250*(-Math.log(1-.45*distance/33)/.45)
+      }
+      at+=j===route.length-1?250*play.power+(play.delay||0):198
+      const side=y?Math.sign(y):mirror
+      const stride=3+level*.8
+      const cut=!j&&play.cut?-play.cut*.7*mirror:-side*(3.5+level*.75)
+      return {at,speed:play.bank?3:stride,cut:play.bank?side*3:cut,
+        climb:!j&&play.rise?play.rise*.6:z<16?2:-2}
+    })
     for(let j=0;j<route.length;j++){
       s[respawn+3+j]=0
       move(j,0)
@@ -158,55 +179,61 @@ export function goaliePractice(core,s,resetFlight,level=1,draw=deck(level-1)){
     core.arena_step()
     windUp()
   }
-  function move(j,t){
-    const {play,mirror}=current
-    const [x,y,z]=route[j],k=slot(j+3)
-    const delta=[j?4:7,j?Math.sign(y)*4:(play.cut??-5)*mirror,j?2:-(play.rise??2)]
-    for(let d=0;d<3;d++){
-      s[k+d]=route[j][d]+delta[d]*(1-smooth(t))
-      s[k+d+3]=-delta[d]*6*t*(1-t)*250/approach
-    }
-    if(j)look(s,3+j,direction([x,y,z],route[j-1]))
+  function path(j,tick){
+    const [x,y,z]=route[j],run=runs[j]
+    const t=(tick-run.at)/250
+    // Sweep across the shooting lane, then curl away from the ring.
+    const drive=t<0?t:Math.tanh(t)
+    return [x-run.speed*drive,y+run.cut*Math.sin(t),z+run.climb*Math.sin(t*.8)]
+  }
+  function move(j,tick){
+    const k=slot(j+3),pos=path(j,tick),last=path(j,tick-1)
+    s.set(pos,k)
+    for(let d=0;d<3;d++)s[k+d+3]=(pos[d]-last[d])*250
+    if(j>stage)look(s,3+j,direction(pos,s.slice(8,11)))
+    else if(j<stage)look(s,3+j,direction(pos,target))
   }
   function windUp(){
     const {play}=current,final=stage===route.length-1
-    start=s[0]
     const power=final?play.power:.79
-    release=start+(stage?0:approach)+Math.round(250*power)+(final?play.delay||0:0)
+    release=s[0]+(stage?0:approach)+Math.round(250*power)+(final?play.delay||0:0)
     aim=null
   }
   function attack(tick){
     const {play,mirror}=current
     const k=slot(5)
     const fire=approach+(play.route.length>1?320:100)+(play.delay||0)
-    const t=clamp(tick/fire)
-    const pos=[-19-11*t,play.threat*mirror*(1-.34*t),play.alt||17]
-    s.set([...pos,-11*250/fire,-play.threat*mirror*.34*250/fire,0],k)
-    if(tick<=fire){
-      if(tick<=fire-65)look(s,5,direction(pos,s.slice(20,23)))
-      s[k+9]=tick>=fire-145&&tick<fire?1:0
-    }else s.fill(0,k+3,k+6)
+    const t=tick/fire,side=play.threat*mirror
+    const pos=[-19-11*t,side*(1-.34*t),play.alt||17]
+    if(tick>fire){
+      // Break wide after firing rather than braking in front of the shooter.
+      const dt=(tick-fire)/250
+      pos[0]=-30-6*Math.sin(dt)
+      pos[1]=side*.66+Math.sign(side)*5*(1-Math.cos(dt))
+    }
+    for(let j=0;j<3;j++)s[k+3+j]=tick?(pos[j]-s[k+j])*250:0
+    s.set(pos,k)
+    if(tick<=fire-65)look(s,5,direction(pos,s.slice(20,23)))
+    s[k+9]=tick>=fire-145&&tick<fire?1:0
   }
   function direct(){
     const {play,mirror}=current
-    const elapsed=s[0]-start
     const i=3+stage,k=slot(i)
     const final=stage===route.length-1
-    const to=final?target:route[stage+1]
     const remaining=release-s[0]
-    if(!stage&&elapsed<=approach){
-      for(let j=0;j<route.length;j++)move(j,elapsed/approach)
-    }
+    for(let j=0;j<route.length;j++)move(j,s[0])
     if(play.threat)attack(s[0])
     if(s[3]!==i)return
     const power=final?play.power:.79
     if(remaining>Math.round(power*250)){
-      look(s,i,direction(s.slice(k,k+3),to))
+      look(s,i,direction(s.slice(k,k+3),final?target:path(stage+1,s[0])))
       return
     }
-    // The receiver brakes at the catch point before turning to shoot.
-    if(stage)s.fill(0,k+3,k+6)
-    if(!aim)aim=aimAt(core,s,i,to,power,final&&play.bank)
+    // Refresh the sight in motion and solve once more at the exact release.
+    if(!aim||remaining%12===0){
+      const intercept=final?()=>target:t=>path(stage+1,s[0]+250*t)
+      aim=aimAt(core,s,i,intercept,Math.round(power*250)/250,final&&play.bank)
+    }
     const fake=final&&play.fake&&remaining>85
     look(s,i,fake?direction(s.slice(k,k+3),[-50,mirror*9,12]):aim)
     s[k+9]=remaining>0?1:0

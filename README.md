@@ -42,7 +42,7 @@ Setup downloads Zig 0.13.0 to .tools and a [pinned FPVsim checkout](https://gith
 
 ## Goalie practice
 
-Start on any of five levels. Summit Arena keeps the shot lanes open without changing your saved map. Each level draws ten shuffled plays, randomly mirrored, before advancing. Level five reshuffles indefinitely. The 50 plays include direct finishes, cuts, fakes, banks, passing combinations and armed attackers. The bots follow scripted routes and use the match physics for throws and catches.
+Start on any of five levels. Summit Arena keeps the shot lanes open without changing your saved map. Each level draws ten shuffled plays, randomly mirrored, before advancing. Level five reshuffles indefinitely. The 50 plays include direct finishes, cuts, fakes, banks, passing combinations and armed attackers. Bots lead moving receivers and release on the move. Their speed carries into passes and shots through the usual match physics.
 
 Fly toward the gold mark on the small ring. The blue dot is your position. Catch or intercept gold to build a streak. Goals and bludgeon knockouts break it. Every attempt resets in front of the blue goal. **R** recenters, **T** repeats the current play on the same side, and **Esc** pauses. Completed retries count toward your totals.
 

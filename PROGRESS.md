@@ -110,3 +110,8 @@ Todo suite project: https://todo.thob.io/#/p/rotor-league (slug `rotor-league`).
 
 - A gold-carrier knockout now awards 60 instead of 40. Possession is checked before the impact dislodges gold. Normal and bludgeon-carrier knockouts stay at 40. Updated point notices, standings and changelog.
 - 71 tests passed including both teams and a piercing shot. Two local Chrome clients verified CARRIER KO +60 only appeared for the shooter. Ready to deploy with the practice movement update.
+
+## 2026-12-22 22:20 EST — Moving finishes
+
+- Replaced stationary shooting marks with continuous runs and cutting receivers. The sight leads each moving pass target and compensates for inherited velocity, spin, drag and bank loss. Attacker models lean through turns.
+- 71 tests and the practice Chrome check passed. All 100 mirrored runs completed their passes and scored against an open net, with every gold release above 4 m/s. Deployed rolling01 including the carrier bonus. Verified live pass and shot speeds around 8 m/s in Chrome. Stable remains pinned.

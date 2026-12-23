@@ -32,15 +32,28 @@ test('each mirrored drill physically completes its passes, banks and on-target f
     const {s,d}=setup(index,mirror)
     s[respawn]=-1
     const touches=[3]
-    let bank=false,shot=false
+    let bank=false,shot=false,releases=0
     for(let tick=0;tick<3000&&!d.status().result;tick++){
-      const vy=s[12]
+      const vy=s[12],owner=s[3]
       d.step(idle)
+      if(owner>=3){
+        const k=20+14*owner
+        assert.ok(Math.hypot(s[k+3],s[k+4],s[k+5])>2.5,play.name+' stalled')
+        if(s[140]===s[0]){
+          assert.ok(Math.hypot(s[k+3],s[k+4],s[k+5])>4,play.name+' stopped to shoot')
+          releases++
+        }
+      }
+      if(s[3]>=3&&s[3]!==owner){
+        const k=20+14*s[3]
+        assert.ok(Math.hypot(s[k+3],s[k+4],s[k+5])>1,play.name+' receiver stopped')
+      }
       if(s[3]>=0&&s[3]!==touches.at(-1))touches.push(s[3])
       if(vy*s[12]<0&&Math.abs(s[9])>34)bank=true
       if(d.status().crossing)shot=true
     }
     assert.equal(d.status().result,'GOAL',play.name)
+    assert.equal(releases,play.route.length,play.name)
     assert.equal(s[2],1,play.name)
     assert.ok(shot,play.name)
     assert.deepEqual(touches,play.route.map((_,i)=>3+i),play.name)

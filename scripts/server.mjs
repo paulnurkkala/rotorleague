@@ -20,7 +20,7 @@ const addresses=lan?interfaces.filter(n=>!process.env.LAN_IP||n.address===proces
 const urls=dev?['https://'+host]:addresses.map(n=>'http://'+n.address+':'+port)
 if(lan&&!addresses.length)throw Error('No private IPv4 LAN adapter found. Check your network and LAN_IP.')
 // The dev release determines thrust for both browser and server.
-const thrustScale=dev&&existsSync('public/.thrust-test')?1.5:1
+const thrustScale=dev&&existsSync('public/.thrust-test')?1.25:1
 const lobby=await createLobby(thrustScale)
 for(const device of [{address:'127.0.0.1',cidr:'127.0.0.1/8'},...addresses]){
   const subnet=new BlockList()

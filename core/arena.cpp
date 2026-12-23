@@ -214,11 +214,8 @@ void kickoff(){
   spin={};
   for(float& keeper:game.goalies)keeper=-1;
   for(int& t:entered)t=0;
-  for(int k=0;k<6;k++){
-    auto& w=weapon(k);
-    if(w.fireTick&&game.tick-w.fireTick<5000){w.armed=0;w.owner=-2;}
-    else stage(k);
-  }
+  // Every kickoff starts with six fresh stations, even after a quick goal.
+  for(int k=0;k<6;k++)stage(k);
 }
 void dropWeapon(int i){
   int k=held(i);
@@ -1204,7 +1201,7 @@ RL void arena_set_external(int slot,int enabled){
   if(enabled)external|=1u<<slot;
   else external&=~(1u<<slot);
 }
-RL void arena_set_thrust(float scale){thrustScale=scale==1.5f?1.5f:1.f;}
+RL void arena_set_thrust(float scale){thrustScale=(scale==1.25f||scale==1.5f)?scale:1.f;}
 RL float arena_thrust(){return thrustScale;}
 RL void arena_set_bot_aim(int level){
   aimSpread=level==0 ? 1.35f : level==2 ? .52f : 1.f;

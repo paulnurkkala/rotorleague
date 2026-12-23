@@ -50,7 +50,7 @@ test('Foundry has matching geometry on both halves and an open deck at goal heig
 test('bots route to loose gold around buildings, goal boards and wall contacts',()=>{
   const c=core()
   // Reuse the same world to exercise both map changes and old route resets.
-  for(const scale of [1,1.5])for(const side of [-1,1]){
+  for(const scale of [1,1.25,1.5])for(const side of [-1,1]){
     const slot=side===1?0:3
     const mirror=values=>values.map((v,j)=>j%3===2?v:v*side)
     for(const [name,map,start,ball,seconds] of [

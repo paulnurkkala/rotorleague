@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {room,controls} from '../scripts/room.mjs'
 import {createFlight} from '../public/flight.js'
 import {pack,unpack} from '../web/snapshot.js'
-import {latestKnockout,killer,respawn,respawnTicks,weaponOffset,spawnOffset,countdown,kickoffAge,worldSize,multiplayerReplayTicks} from '../web/match.js'
+import {latestKnockout,killer,respawn,respawnTicks,weaponOffset,weaponCount,spawnOffset,countdown,kickoffAge,worldSize,multiplayerReplayTicks} from '../web/match.js'
 
 const wasm=new WebAssembly.Module(readFileSync('public/arena.wasm'))
 const input={roll:0,pitch:0,yaw:0,throttle:0,tilt:.3}
@@ -38,6 +38,9 @@ test('shared room handles teams, synchronized flight, a goal, results, departure
     while(s[countdown])match.step(t+=Math.min(80,s[countdown]*4))
   }
   assert.equal(a.ws.packet[countdown],750)
+  const stations=Array.from({length:weaponCount},(_,k)=>weaponOffset(k))
+  const payloads=world=>stations.map(b=>world.slice(b,b+14))
+  const fresh=payloads(a.ws.packet)
   waitForGo()
   assert.equal(b.ws.packet[0],0)
   const x=s[62]
@@ -58,6 +61,11 @@ test('shared room handles teams, synchronized flight, a goal, results, departure
   assert.ok(unpack(data.buffer,3).preview.length>0)
   assert.equal(unpack(data.buffer,0).aims[0].i,3)
   s[3]=-1
+  // Score with three bludgeons cooling down and three still in flight.
+  for(const [k,b] of stations.entries()){
+    s.set([k%2?-1:-2,k%2?120:0,0,s[0]-100],b+6)
+  }
+  const atGoal=payloads(s)
   s.set([50.75,0,16,30,0,0],8)
   match.step(t+=20)
   assert.equal(s[1],1)
@@ -66,11 +74,13 @@ test('shared room handles teams, synchronized flight, a goal, results, departure
   assert.equal(s[4],multiplayerReplayTicks-4)
   for(let ticks=multiplayerReplayTicks-20;ticks>0;ticks-=20)match.step(t+=Math.min(80,ticks*4))
   assert.equal(b.ws.packet[4],16)
+  assert.deepEqual(payloads(b.ws.packet),atGoal,'replay preserves the scoring frame')
   assert.equal(s[0],tick)
   match.step(t+=80)
   assert.equal(s[4],0)
   assert.equal(s[0],tick)
   assert.equal(b.ws.packet[countdown],746)
+  for(const seat of [a,b])assert.deepEqual(payloads(seat.ws.packet),fresh,'all six refilled before GO')
   waitForGo()
   match.leave(a)
   assert.equal(b.ws.status.captain,3)

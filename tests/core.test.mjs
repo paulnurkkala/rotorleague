@@ -916,7 +916,7 @@ test('bot with an open teammate passes before shooting',()=>{
   assert.equal(s[3],0)
   assert.equal(pilotStats(s,1).attempts,0)
 })
-test('both bot teams get 1.5× acceleration with the usual clock and ball physics',()=>{
+test('both bot teams scale acceleration with the usual clock and ball physics',()=>{
   const {c,s,run}=setup(0,true)
   for(const team of [0,3])for(const loaded of [false,true]){
     const sample=scale=>{
@@ -933,10 +933,13 @@ test('both bot teams get 1.5× acceleration with the usual clock and ball physic
       run()
       return {speed:Math.hypot(...s.slice(k+3,k+6)),clock:s[7],gold:s.slice(8,14)}
     }
-    const normal=sample(1),test=sample(1.5)
-    assert.ok(Math.abs(test.speed/normal.speed-1.5)<.001)
-    assert.equal(normal.clock,test.clock)
-    if(!loaded)assert.deepEqual(normal.gold,test.gold)
+    const normal=sample(1)
+    for(const scale of [1.25,1.5]){
+      const trial=sample(scale)
+      assert.ok(Math.abs(trial.speed/normal.speed-scale)<.001)
+      assert.equal(normal.clock,trial.clock)
+      if(!loaded)assert.deepEqual(normal.gold,trial.gold)
+    }
   }
 })
 test('bot breakaways release from farther out on both maps and stay in the attacking half',()=>{

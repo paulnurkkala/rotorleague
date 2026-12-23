@@ -156,3 +156,9 @@ Todo suite project: https://todo.thob.io/#/p/rotor-league (slug `rotor-league`).
 
 - The 1v1 warm-up still starts in a hover. Wide Angles through Overdrive now start with gold at 8, 10, 11 and 13 m/s, heading down the approach. Added room for a full charge and initial motion for the defenders. Flight controls take over immediately. Retry restores the approach.
 - 89 tests passed, including loaded Betaflight motion, yaw control, scoring and retry checks. Chrome verified a moving Crossfire release. Activated runshots01 on idle dev. Confirmed the served builds and measured the initial speeds and possession in all five levels at rldev.thob.io. Stable unchanged. Next check the speed progression with a physical radio.
+
+## 2026-12-22 23:10 EST — Full-height creases, infield bludgeons and four-second demos
+
+- Both 27 m diameter creases now extend from floor to roof. Altitude no longer changes goalie priority or hides the nearby keeper sight. The floor markings and translucent boundaries follow the playable part of each cylinder.
+- Outer stations now stage and refill 10 m in front of each goal line, with both midfield pickups unchanged. Knockouts cost four live seconds or until the next kickoff. Kickoff timing stays at three seconds.
+- 91 tests passed, including both room clients counting down to the same spawn. Chrome verified both colored fields, the role at 0.6 and 47.4 m, the lateral exit and the countdown at 4.0 and 1.0 seconds. Bundle with the side spawn update for dev.

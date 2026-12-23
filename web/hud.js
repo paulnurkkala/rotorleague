@@ -142,7 +142,7 @@ export function hud(canvas,camera,data){
   }
   // Practice keeps the release prediction visible while gold is in flight.
   // Viewed from the goal looking downfield, independent of pilot bank.
-  if(crossing&&Math.hypot(p[0]+side*state[17],p[1],p[2]-state[18])<16){
+  if(crossing&&Math.hypot(p[0]+side*state[17],p[1])<16){
     c.save()
     const R=Math.min(51,h*.074),scale=R/state[19]
     c.translate(R+30,h-R-80)

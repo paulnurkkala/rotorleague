@@ -2,7 +2,7 @@ import * as T from 'three'
 import {replayOpacity} from './replay-camera.js'
 import {group,mesh,box,glow,bake,flat,solid,texture,orange,blue} from './models.js'
 const tau=Math.PI*2
-function fieldMap(outline,wMetres,lMetres){
+function fieldMap(outline,wMetres,lMetres,gx,creaseRadius){
   return texture(1792,3072,(c,w,h)=>{
     c.fillStyle='#1c2534';c.fillRect(0,0,w,h)
     for(let i=0;i<2;i++){
@@ -21,9 +21,10 @@ function fieldMap(outline,wMetres,lMetres){
       c.closePath();c.stroke()
       c.restore()
       c.fillRect(-w/2,-4,w,8)
-      c.beginPath();c.arc(0,-1280,420,0,tau);c.stroke()
+      const goal=-gx*h/lMetres
+      c.beginPath();c.arc(0,goal,creaseRadius*h/lMetres,0,tau);c.stroke()
       c.fillStyle=color+'26';c.fill()
-      c.beginPath();c.arc(0,-1280,118,0,tau);c.stroke()
+      c.beginPath();c.arc(0,goal,118,0,tau);c.stroke()
       c.lineWidth=4
       c.strokeRect(-710,-1320,1420,1320)
       c.strokeStyle='#9cacbf';c.beginPath();c.arc(0,0,302,Math.PI,tau);c.stroke()
@@ -154,10 +155,11 @@ export function arena(scene,dims){
   scene.fog=new T.FogExp2(0xb48a95,.0067)
   mountains(scene)
   const outline=perimeter(l,w,r)
+  const creaseRadius=gr*3
   const ground=new T.ShapeGeometry(new T.Shape(outline.map(([x,z])=>new T.Vector2(x,-z))))
   const {position,uv}=ground.attributes
   for(let i=0;i<position.count;i++)uv.setXY(i,position.getX(i)/w+.5,position.getY(i)/l+.5)
-  const floor=mesh(scene,ground,new T.MeshBasicMaterial({map:fieldMap(outline,w,l)}))
+  const floor=mesh(scene,ground,new T.MeshBasicMaterial({map:fieldMap(outline,w,l,gx,creaseRadius)}))
   floor.rotation.x=-Math.PI/2
   const stadium=group(scene),stands=standMaterials()
   const grid=[]
@@ -194,9 +196,14 @@ export function arena(scene,dims){
   for(const side of [-1,1]){
     const ring=group(scene,0,gz,side*gx)
     const color=side===1?blue:orange
-    const field=mesh(scene,new T.SphereGeometry(gr*3,48,32),
-      new T.MeshBasicMaterial({color,transparent:true,opacity:.065,side:T.DoubleSide,depthWrite:false}),0,gz,side*gx)
-    mesh(field,new T.TorusGeometry(gr*3,.015,6,96),new T.MeshBasicMaterial({color,transparent:true,opacity:.4,depthWrite:false})).rotation.x=Math.PI/2
+    // Stop the tube and its rim at the back wall so they don't tint the stands.
+    const start=Math.acos(Math.min(1,(l/2-gx)/creaseRadius)),arc=tau-2*start
+    const field=mesh(scene,new T.CylinderGeometry(creaseRadius,creaseRadius,h,96,1,true,start,arc),
+      new T.MeshBasicMaterial({color,transparent:true,opacity:.065,side:T.DoubleSide,depthWrite:false}),0,h/2,side*gx)
+    if(side<0)field.rotation.y=Math.PI
+    const edge=new T.TorusGeometry(creaseRadius,.055,6,96,arc)
+    const line=new T.MeshBasicMaterial({color,transparent:true,opacity:.65,depthWrite:false})
+    for(const y of [.06,h-.06])mesh(field,edge,line,0,y-h/2,0).rotation.set(Math.PI/2,0,Math.PI/2+start)
     const frame=solid(0x202737),trim=flat(color),stripe=flat(0xfff5dc)
     const face=new T.MeshBasicMaterial({color,transparent:true,opacity:.28,depthWrite:false})
     for(let i=0;i<4;i++){

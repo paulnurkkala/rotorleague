@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {room,controls} from '../scripts/room.mjs'
 import {createFlight} from '../public/flight.js'
 import {pack,unpack} from '../web/snapshot.js'
-import {latestKnockout,killer,respawn,countdown,kickoffAge,worldSize,multiplayerReplayTicks} from '../web/match.js'
+import {latestKnockout,killer,respawn,respawnTicks,weaponOffset,spawnOffset,countdown,kickoffAge,worldSize,multiplayerReplayTicks} from '../web/match.js'
 
 const wasm=new WebAssembly.Module(readFileSync('public/arena.wasm'))
 const input={roll:0,pitch:0,yaw:0,throttle:0,tilt:.3}
@@ -121,10 +121,38 @@ test('captain can select doubles, four seats are enforced through late joins and
   assert.equal(join('F').slot,d.slot)
   assert.equal(join('G'),null)
 })
+test('both clients see the four-second demo and the same return to spawn',()=>{
+  const match=room(new WebAssembly.Instance(wasm).exports),s=match.world
+  const join=name=>match.join(peer(),name,{
+    reset(){},advance(){},facing:[1,0,0],cameraUp:[0,0,1],body:{quat:[1,0,0,0],motorOmega:[0]}
+  },.3,2)
+  const blue=join('Blue'),orange=join('Orange')
+  let now=0
+  match.message(blue,{type:'start'},now)
+  s[countdown]=0
+  s[respawn+1]=s[respawn+4]=-1
+  s.set([12,0,16],62)
+  s.set([11,0,16,90,0,0,-1,500,0],weaponOffset(0))
+  const start=s.slice(spawnOffset(3),spawnOffset(3)+3)
+  const step=(ms,remaining)=>{
+    while(ms>0){
+      const dt=Math.min(ms,80)
+      match.step(now+=dt)
+      ms-=dt
+    }
+    for(const pilot of [blue,orange])assert.equal(pilot.ws.packet[respawn+3],remaining)
+  }
+  step(4,1000)
+  step(3000,250)
+  match.message(orange,{type:'recover'},now)
+  step(996,1)
+  step(4,0)
+  for(const pilot of [blue,orange])assert.deepEqual(pilot.ws.packet.slice(62,65),start)
+})
 test('orange pilots receive personal knockout feedback on blue opponents',()=>{
   const s=new Float32Array(worldSize)
   s[killer+1]=5
-  s[respawn+1]=740
+  s[respawn+1]=respawnTicks-10
   assert.equal(latestKnockout(s,5),1)
   assert.equal(latestKnockout(s,4),-1)
 })

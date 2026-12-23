@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {worldSize,knockoutAward,isGoalie,weaponOffset,weaponCount,respawn,killer,knockoutCount,latestKnockout,
+import {worldSize,knockoutAward,isGoalie,weaponOffset,weaponCount,respawn,respawnTicks,killer,knockoutCount,latestKnockout,
   lane,kickoffAge,scorer,assister,pilotStats,countdown,overtime} from '../web/match.js'
 const module=new WebAssembly.Module(readFileSync('public/arena.wasm'))
 function setup(mask=63,opening=false){
@@ -160,8 +160,8 @@ test('a direct shot can knock out two rivals in one tick, awarding one collatera
   const b=weaponOffset(0)
   s.set([0,0,16,90,0,0,-1,500,0],b)
   run()
-  assert.equal(s[respawn+3],750)
-  assert.equal(s[respawn+4],750)
+  assert.equal(s[respawn+3],respawnTicks)
+  assert.equal(s[respawn+4],respawnTicks)
   assert.equal(s[knockoutCount+latestKnockout(s)],2)
   assert.equal(pilotStats(s,0).knockouts,2)
   assert.equal(pilotStats(s,0).points,80)
@@ -334,16 +334,47 @@ test('predicted floor, wall and 45-degree board banks score on the indicated tic
     assert.equal(s[1],1,bank)
   }
 })
-test('six stationary bludgeons cover both sidelines at goal height',()=>{
-  const {s,run}=setup(63,true)
-  run(250)
-  const sites=new Set()
-  for(let k=0;k<weaponCount;k++){
-    const b=weaponOffset(k)
-    sites.add(s[b]+','+s[b+1])
-    assert.deepEqual([...s.slice(b+2,b+7)],[16,0,0,0,-1])
+test('six bludgeons stage between the goals at kickoff and in Test Flight',()=>{
+  for(const map of [0,1])for(const practice of [false,true]){
+    const {c,s,run}=setup(63,true)
+    if(practice)c.arena_test_flight()
+    c.arena_set_map(map)
+    run(250)
+    const sites=new Set()
+    for(let k=0;k<weaponCount;k++){
+      const b=weaponOffset(k)
+      assert.ok(Math.abs(s[b])<=s[17]-10)
+      sites.add(s[b]+','+s[b+1])
+      assert.deepEqual([...s.slice(b+2,b+7)],[s[18],0,0,0,-1])
+    }
+    assert.deepEqual(sites,new Set(['-40,-27','-40,27','40,-27','40,27','0,-27','0,27']))
   }
-  assert.deepEqual(sites,new Set(['-48,-27','-48,27','48,-27','48,27','0,-27','0,27']))
+})
+test('a defender keeps the crease from floor to ceiling until crossing the horizontal radius',()=>{
+  for(const map of [0,1])for(const end of [0,1]){
+    const {c,s,run}=setup()
+    c.arena_set_map(map)
+    const side=end?1:-1,home=end*3
+    const place=(i,x,y,z)=>s.set([side*x,y,z,0,0,0],20+14*i)
+    for(let i=0;i<6;i++)place(i,0,i*4,16)
+    run()
+    place(home+1,40,8,.6)
+    run()
+    assert.equal(s[324+end],home+1)
+    place(home,44,-6,16)
+    place(home+1,40,8,47.4)
+    run()
+    assert.equal(s[324+end],home+1,'altitude preserves entry priority')
+    place(home+1,40,10,47.4)
+    run()
+    assert.equal(s[324+end],home,'a diagonal exit hands off the role')
+    place(home,36.5,0,47.4)
+    run()
+    assert.equal(s[324+end],home,'the boundary is inclusive')
+    place(home,36.49,0,47.4)
+    run()
+    assert.equal(s[324+end],-1)
+  }
 })
 test('only defenders queue for each crease and inherit double reach in entry order',()=>{
   for(const end of [0,1]){
@@ -430,7 +461,7 @@ test('a charged bludgeon crosses friendly space, destroys a carrier and forces a
   assert.equal(s[b+9],s[0])
   for(let tick=0;tick<130&&!s[respawn+3];tick++)run()
   assert.equal(s[respawn+1],0)
-  assert.equal(s[respawn+3],750)
+  assert.equal(s[respawn+3],4*250)
   assert.equal(s[killer+3],0)
   assert.equal(s[3],-1)
   assert.ok(s[b+7]>0)
@@ -439,7 +470,9 @@ test('a charged bludgeon crosses friendly space, destroys a carrier and forces a
   run(25)
   assert.ok(s[8]>24&&s[10]<14)
   assert.deepEqual(s.slice(b+3,b+6),launchVelocity,'no second impulse from the released ball')
-  run(724)
+  run(725)
+  assert.equal(s[respawn+3],250)
+  run(249)
   assert.equal(s[respawn+3],1)
   run()
   assert.equal(s[respawn+3],0)
@@ -477,7 +510,7 @@ test('only one payload fits and a shot refills its station after 20 live seconds
   run(4500)
   assert.equal(s[b+6],-2)
   run()
-  assert.deepEqual([...s.slice(b,b+7)],[-48,-27,16,0,0,0,-1])
+  assert.deepEqual([...s.slice(b,b+7)],[-40,-27,16,0,0,0,-1])
 })
 test('an unspun ball drops briskly while keeping the original horizontal drag',()=>{
   const {s,run}=setup()

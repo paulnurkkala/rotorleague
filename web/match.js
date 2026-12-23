@@ -20,7 +20,7 @@ export function pilotStats(s,i){
   return {points:s[k],goals:s[k+1],attempts:s[k+2],onTarget:s[k+3],saves:s[k+4],
     knockouts:s[k+5],assists:s[k+6],accuracy:rate(s[k+3],s[k+2]),saveShare:rate(s[k+4],faced)}
 }
-export const weaponCount=6, respawnTicks=750
+export const weaponCount=6, respawnTicks=1000
 export const weaponOffset=k=>k===5?292:146+k*14
 export const spawnOffset=i=>306+3*i
 export const isGoalie=(s,i)=>s[324]===i||s[325]===i

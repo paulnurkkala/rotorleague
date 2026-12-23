@@ -4,7 +4,7 @@ namespace {
 constexpr float dt=1.f/250, radius=.8f, catchRange=1.35f, rim=.23f;
 constexpr float gravity=3.85f, drag=.45f, pace=1.2f, spinLift=5.4f;
 constexpr float smallRadius=.46f, pickupRange=1.55f, ramRange=1.12f;
-constexpr int respawnTicks=750, armedTicks=500;
+constexpr int respawnTicks=1000, armedTicks=500;
 constexpr int goalPoints=100,savePoints=80,knockoutPoints=40,goalieBonus=40,carrierBonus=20,assistPoints=25,targetPoints=10;
 constexpr int stunTicks=250;
 constexpr int duration=300*250;
@@ -100,19 +100,22 @@ void stage(int k){
   b={};
   b.owner=b.shooter=-1;
   float side=k<2?1.f:-1.f;
-  b.pos={k>=4?0.f:-side*48,(k%2?1.f:-1.f)*side*27,game.goalZ};
+  b.pos={k>=4?0.f:-side*(game.goalX-10),(k%2?1.f:-1.f)*side*27,game.goalZ};
   flights[k]={};
   spent[k]=0;
 }
 bool goalie(int i){return game.goalies[0]==i||game.goalies[1]==i;}
 void crease(){
+  const float creaseRadius=3*game.goalR;
   for(int end=0;end<2;end++){
-    Vec goal={end?game.goalX:-game.goalX,0,game.goalZ};
+    const float goalX=end?game.goalX:-game.goalX;
     int first=-1;
     // Blue defends -X and Orange defends +X. Attackers never join the queue.
     for(int i=end*3;i<end*3+teamSize;i++){
       int& since=entered[i];
-      if(game.respawn[i]||length(game.pilots[i].pos-goal)>3*game.goalR){since=0;continue;}
+      const Vec& pos=game.pilots[i].pos;
+      const float dx=pos.x-goalX;
+      if(game.respawn[i]||dx*dx+pos.y*pos.y>creaseRadius*creaseRadius){since=0;continue;}
       if(!since)since=int(game.tick);
       if(first<0||since<entered[first])first=i;
     }

@@ -146,3 +146,8 @@ Todo suite project: https://todo.thob.io/#/p/rotor-league (slug `rotor-league`).
 
 - Training now holds goalie and shooting practice. Start with gold against a moving keeper. Three goals per level unlock wide angles, pursuit, violet pressure and a combined final stage. Summit drills preserve the regular map choice. Local progress includes partial sets. Added shooting to dev session stats and feedback.
 - 85 tests passed including all five levels, steals, saves, knockouts and a buzzer release. Chrome verified both training flows and a return to Foundry. Three goals in five real keyboard attempts unlocked Wide angles and the unlock persisted after reload. Deployed training01 on idle dev. Verified the live guest 1v1 and the event payload without recording synthetic stats. Stable unchanged. Next tune pressure with physical radio feedback.
+
+## 2026-12-22 22:52 EST — Taking gold from bot teammates
+
+- Allow human players to take gold from a friendly bot while all opponents are bots. Check the current roster on contact. Human teammate possession stays protected. The usual tackle speed, protection, quick returns and separation apply. Off-ball bashes remain opponents only.
+- 88 tests passed including both teams, mixed rooms and live seat changes in doubles and triples. Staged a solo tackle in Chrome and charged and released the recovered ball with Space. Activated tackles01 on idle dev. Verified the public and running room simulation match and retested takeover and protection using the downloaded WASM. Stable unchanged. Next check the feel of teammate contact in ordinary solo flight.

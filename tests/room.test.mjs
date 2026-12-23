@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {room,controls} from '../scripts/room.mjs'
 import {createFlight} from '../public/flight.js'
 import {pack,unpack} from '../web/snapshot.js'
-import {latestKnockout,killer,respawn,countdown,worldSize,multiplayerReplayTicks} from '../web/match.js'
+import {latestKnockout,killer,respawn,countdown,kickoffAge,worldSize,multiplayerReplayTicks} from '../web/match.js'
 
 const wasm=new WebAssembly.Module(readFileSync('public/arena.wasm'))
 const input={roll:0,pitch:0,yaw:0,throttle:0,tilt:.3}
@@ -127,4 +127,33 @@ test('orange pilots receive personal knockout feedback on blue opponents',()=>{
   s[respawn+1]=740
   assert.equal(latestKnockout(s,5),1)
   assert.equal(latestKnockout(s,4),-1)
+})
+
+test('friendly bot tackles track human opponents joining and leaving a live room',()=>{
+  for(const size of [2,3]){
+    const match=room(new WebAssembly.Instance(wasm).exports),s=match.world
+    const join=name=>match.join(peer(),name,{
+      reset(){},advance(){},facing:[1,0,0],cameraUp:[0,0,1],body:{quat:[1,0,0,0],motorOmega:[0]}
+    },.3,size)
+    const pilot=join('North')
+    let now=0
+    match.message(pilot,{type:'start'},now)
+    s[countdown]=0
+    s[kickoffAge]=1500
+    const rival=join('South')
+    const ally=join('East')
+    function tackle(){
+      s.fill(0,116,122)
+      s.set([0,0,16,9,0,0],20)
+      s.set([1,0,16,0,0,0],34)
+      s[3]=1
+      match.step(now+=4)
+      return pilot.ws.packet[3]
+    }
+    assert.equal(tackle(),1,'human holds gold')
+    match.leave(ally)
+    assert.equal(tackle(),1,'bot holds gold while a rival human plays')
+    match.leave(rival)
+    assert.equal(tackle(),0,'the pilot now faces only bots')
+  }
 })

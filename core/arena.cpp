@@ -718,6 +718,14 @@ void jolt(int i,float impact){
   bumpGuard[i]=145;
   game.pilots[i].vel.z-=minf(1.6f,.12f*impact);
 }
+// Only a human may take gold from a friendly bot. Recheck the live
+// opposing roster because pilots can join or leave during the match.
+bool friendlyTackle(int from,int to){
+  if(!bot(from)||bot(to))return false;
+  int opposing=to<3?3:0;
+  for(int k=opposing;k<opposing+teamSize;k++)if(!bot(k))return false;
+  return true;
+}
 void contact(int i,int j){
   if(game.respawn[i]||game.respawn[j])return;
   Pilot& a=game.pilots[i];Pilot& b=game.pilots[j];
@@ -731,9 +739,11 @@ void contact(int i,int j){
   float closing=dot(a.vel-b.vel,normal);
   if(closing<=0)return;
   int from=int(game.owner);
-  bool rivals=sign(i)!=sign(j)&&!game.stun[i]&&!game.stun[j];
-  if(rivals&&!tangled[i][j]&&closing>=2&&(from==i||from==j)){
-    int to=from==i?j:i;
+  const bool active=!game.stun[i]&&!game.stun[j];
+  const bool rivals=sign(i)!=sign(j);
+  const int to=from==i?j:i;
+  if(active&&!tangled[i][j]&&closing>=2&&(from==i||from==j)&&
+     (rivals||friendlyTackle(from,to))){
     if(quickReturn(from,to)){
       flickLoose(from,to);
       tangled[i][j]=true;
@@ -748,7 +758,7 @@ void contact(int i,int j){
   }
   // Only a committed, direct off-ball ram disables a rival. Compare
   // each pilot's speed into contact so a stationary keeper can't bash back.
-  if(rivals&&!tangled[i][j]&&from!=i&&from!=j&&closing>=7){
+  if(active&&rivals&&!tangled[i][j]&&from!=i&&from!=j&&closing>=7){
     float va=dot(a.vel,normal),vb=-dot(b.vel,normal);
     int attacker=va>vb?i:j, victim=va>vb?j:i;
     float speed=maxf(va,vb);

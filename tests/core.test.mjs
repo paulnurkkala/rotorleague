@@ -657,6 +657,49 @@ test('a tackle transfers possession once, resets charge and pushes the carrier',
   run()
   assert.equal(s[3],0)
 })
+test('a pilot can take gold from a friendly bot only against all-bot opposition',()=>{
+  function clash(taker,carrier,humans,speed=6){
+    const {c,s,run}=setup()
+    for(let i=0;i<6;i++)c.arena_set_external(i,Number(humans.includes(i)))
+    s.set([0,0,16,speed,0,0],20+14*taker)
+    s.set([1,0,16,0,0,0],20+14*carrier)
+    s[3]=carrier
+    run()
+    return s
+  }
+  for(const team of [0,3]){
+    const rival=3-team
+    for(const [pilot,mate] of [[team,team+1],[team+2,team]]){
+      const taken=clash(pilot,mate,[pilot])
+      assert.equal(taken[3],pilot)
+      assert.equal(taken[141],-1)
+      assert.equal(taken[30+14*mate],0)
+      assert.equal(clash(pilot,mate,[pilot],1)[3],mate,'a brush cannot steal')
+      assert.equal(clash(pilot,mate,[mate])[3],mate,'bot cannot steal from a friendly human')
+      assert.equal(clash(pilot,mate,[])[3],mate,'bots cannot steal from each other')
+      assert.equal(clash(pilot,mate,[pilot,mate])[3],mate,'human carrier protected')
+      assert.equal(clash(pilot,mate,[pilot,rival])[3],mate,'human opponent disables friendly steals')
+      assert.equal(clash(pilot,rival,[pilot,rival])[3],pilot,'ordinary PvP tackle')
+    }
+  }
+})
+test('a bot teammate keeps normal catch protection and a friendly collision cannot bash',()=>{
+  const {s,run}=setup(1)
+  s.set([0,0,16,0,0,0],34)
+  s.set([0,0,16,0,0,0],8)
+  run()
+  assert.equal(s[3],1)
+  s.set([s[34]-1,s[35],s[36],9,0,0],20)
+  run()
+  assert.equal(s[3],1)
+  assert.equal(s[105],0)
+  const open=setup(1)
+  open.s.set([0,0,16,12,0,0],20)
+  open.s.set([1,0,16,0,0,0],34)
+  open.run()
+  assert.equal(open.s[105],0)
+  assert.equal(open.s[3],-1)
+})
 test('a mutual bump interrupts both pilots briefly and costs altitude',()=>{
   const {s,run}=setup()
   s[23]=4

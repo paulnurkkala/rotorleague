@@ -341,19 +341,33 @@ Vec socket(const Pilot& p){
   return {clamp(p.pos.x,radius-game.length/2,game.length/2-radius),
           clamp(p.pos.y,radius-game.width/2,game.width/2-radius),maxf(radius,p.pos.z-.82f)};
 }
+// Only a front-to-back crossing by the trailing edge of free gold counts.
+// Use the same time of crossing for the sight and the race against a catch.
+bool crossesLine(Vec from,Vec to,float side,Vec& point,float until=2){
+  const float line=game.goalX+radius;
+  if(from.x*side>=line||to.x*side<line)return false;
+  float t=(line-from.x*side)/((to.x-from.x)*side);
+  if(t>until)return false;
+  point=from+(to-from)*t;
+  return true;
+}
+bool insideRing(Vec point){
+  // bounds() already resolves the sphere against the round wire. At this
+  // depth only the trailing point is in the hoop plane. Subtracting the
+  // full ball radius again here would wrongly reject clean angled exits.
+  return length({0,point.y,point.z-game.goalZ})<=game.goalR-rim;
+}
 // One shared prediction for the reticle, shot credit and saves. It
 // includes the actual surface rebounds, drag and spin at match rate.
 Shot predict(Vec pos,Vec v,Vec rotation,float side){
   Shot shot={};
-  const float line=game.goalX+radius;
   for(int n=1;n<=750;n++){
     Vec old=pos;
     drift(pos,v,dt,rotation);
     if(n%25==0)shot.path[n/25-1]=pos;
-    if(!shot.scores&&old.x*side<line&&pos.x*side>=line){
-      float t=(line*side-old.x)/(pos.x-old.x);
-      Vec point=old+(pos-old)*t;
-      bool scores=length({0,point.y,point.z-game.goalZ})<=game.goalR-rim-radius;
+    Vec point;
+    if(!shot.scores&&crossesLine(old,pos,side,point)){
+      bool scores=insideRing(point);
       if(shot.reaches&&!scores)continue;
       shot.crossing=point;
       shot.reaches=n*dt;
@@ -455,6 +469,16 @@ void flickLoose(int from,int to){
   glancing[from]=glancing[to]=flickCooldown;
   deflection(to);
 }
+bool scoreCrossing(Vec from,Vec to,float until=2){
+  for(float side=-1;side<=1;side+=2){
+    Vec point;
+    if(crossesLine(from,to,side,point,until)&&insideRing(point)){
+      score(side>0?0:1);
+      return true;
+    }
+  }
+  return false;
+}
 void ballStep(){
   if(game.owner>=0){
     Pilot& p=game.pilots[int(game.owner)];
@@ -491,20 +515,11 @@ void ballStep(){
     float t=hitTime(old,game.ball,previous[i],game.pilots[i].pos,catchRange*(goalie(i)?2:1));
     if(t<first){first=t;next=i;}
   }
-  for(float s=-1;s<=1;s+=2){
-    float line=game.goalX+radius;
-    if(old.x*s>=line||game.ball.x*s<line)continue;
-    float t=(line-old.x*s)/((game.ball.x-old.x)*s);
-    Vec cross=old+(game.ball-old)*t;
-    if(t<first&&length({0,cross.y,cross.z-game.goalZ})<=game.goalR-rim-radius){
-      score(s>0?0:1);
-      return;
-    }
-  }
-  if(next<0)return;
+  if(scoreCrossing(old,game.ball,first)||next<0)return;
   Pilot& hit=game.pilots[next];
   Vec center=previous[next]+(hit.pos-previous[next])*first;
-  Vec normal=unit(old+(game.ball-old)*first-center);
+  Vec contactPoint=old+(game.ball-old)*first;
+  Vec normal=unit(contactPoint-center);
   if((practice||game.kickoffAge>750)&&held(next)<0&&dot(normal,game.facing[next])>=-.08f){
     if(quickReturn(thrower,next))flickLoose(thrower,next);
     else take(next,game.velocity);
@@ -522,7 +537,8 @@ void ballStep(){
   passTicks=0;
   receiver=-1;
   bounds(game.ball,game.velocity,radius,.85f);
-  deflection(next);
+  // Separating a rear impact can itself carry the tail across the line.
+  if(!scoreCrossing(contactPoint,game.ball))deflection(next);
 }
 void destroyPilot(int i,int k,Vec impact,Vec contactPoint){
   BludgeonFlight& flight=flights[k];

@@ -464,6 +464,76 @@ test('an unspun ball drops briskly while keeping the original horizontal drag',(
   while(s[13]<0&&ticks<1500){run();ticks++}
   assert.ok(ticks/250>4&&ticks/250<4.3)
 })
+test('angled shots clearing the rim score once and match the sight at both ends of both maps',()=>{
+  for(const map of [0,1])for(const side of [-1,1])for(const [y,z] of [[1,0],[-1,0],[0,1],[0,-1],[.8,.6]]){
+    const {c,s,run}=setup()
+    c.arena_set_map(map)
+    const i=side===1?0:3
+    for(let k=0;k<6;k++)if(k!==i)s[respawn+k]=-1
+    s.set([side*47,1.23*y,16.82+1.23*z,0,0,0,side,.65*y,.65*z,0,1],20+14*i)
+    s[3]=i
+    const shot=new Float32Array(c.memory.buffer,c.arena_shot(i),95)
+    // The ball is inside the opening at the hoop, then drifts outward as
+    // its tail clears. It never touches the wire, even at closest approach.
+    const ticks=Math.round(shot[93]*250)
+    assert.ok(ticks>0&&ticks<50)
+    for(let t=0;t<ticks;t++){
+      assert.equal(s[1]+s[2],0)
+      run()
+      const radial=Math.hypot(s[9],s[10]-s[18])
+      assert.ok(Math.hypot(side*s[8]-s[17],radial-s[19])>.8+.23+.06)
+    }
+    assert.ok(Math.hypot(shot[91],shot[92]-s[18])>s[19]-.23-.8)
+    assert.equal(s[1+i/3],1)
+    assert.equal(shot[94],1)
+    assert.equal(s[scorer],i)
+    assert.equal(pilotStats(s,i).onTarget,1)
+    assert.equal(pilotStats(s,i).points,110)
+    run(5)
+    assert.equal(s[1]+s[2],1)
+  }
+})
+test('a rear bump can finish a crossing, while a catch short of the line stops it',()=>{
+  for(const side of [-1,1])for(const catchBall of [true,false]){
+    const {s,run}=setup()
+    const i=side===1?0:3
+    for(let k=0;k<6;k++)if(k!==i)s[respawn+k]=-1
+    const slot=20+14*i
+    s.set([side*49.38,0,16,side*20,0,0],slot)
+    s.set([catchBall?side:-side,0,0],122+3*i)
+    run()
+    s.set([side*50.77,0,16,side,0,0],8)
+    s[slot]=side*49.46
+    run()
+    assert.equal(s[3],catchBall?i:-1)
+    if(!catchBall)assert.ok(side*s[8]>50.8)
+    assert.equal(s[1+i/3],catchBall?0:1)
+  }
+})
+test('a keeper can stop a goal only before the whole ball crosses, even within one tick',()=>{
+  for(const side of [-1,1])for(const offset of [-.035,.035]){
+    const {s,run}=setup()
+    const keeper=side===1?3:0
+    for(let i=0;i<6;i++)if(i!==keeper)s[respawn+i]=-1
+    // The near edge of the keeper's 2.7 m reach is 3.5 cm either side
+    // of full clearance. Both contacts and the crossing fall in one step.
+    s.set([side*(50.8+2.7+offset),0,16],20+14*keeper)
+    run()
+    s.set([side*50.73,0,16,side*38,0,0],8)
+    run()
+    assert.equal(s[3],offset<0?keeper:-1)
+    assert.equal(s[side===1?1:2],offset<0?0:1)
+  }
+})
+test('a free ball passing outside the ring or back to front never scores',()=>{
+  for(const side of [-1,1])for(const reverse of [true,false]){
+    const {s,run}=setup()
+    s.set([side*(reverse?52:48),reverse?0:5.7,16,side*(reverse?-30:30),0,0],8)
+    run(36)
+    assert.ok(reverse?side*s[8]<49:side*s[8]>51)
+    assert.equal(s[1]+s[2],0)
+  }
+})
 test('floating arena, rebounds and clear goal from attacking side only',()=>{
   const {s,run}=setup()
   assert.deepEqual([...s.slice(14,20)],[120,70,48,50,16,4.5])

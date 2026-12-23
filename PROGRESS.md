@@ -125,3 +125,9 @@ Todo suite project: https://todo.thob.io/#/p/rotor-league (slug `rotor-league`).
 
 - A → B → A within 125 ticks of B taking gold now sends it sideways and up at 13–18 m/s, using the seeded simulation RNG. Return passes and new tackle contacts qualify. The pair cannot pick it back up for 70 ticks. Third pilots can contest immediately.
 - 74 tests passed, covering reproducible variation, contact protection, window boundaries, the pickup delay, third pilots, teammate and rival returns. Activated flick01 on idle dev. Verified public WASM and the running room's WASM match the tested build. Stable unchanged. Next playtest the half-second cutoff and scatter speed.
+
+## 2026-12-22 22:34 EST — Front-entry goal detection
+
+- Latest solo totals showed one more attempt without target credit. No flight path was recorded, so the specific shot remains unconfirmed. Reproduced ten clean angled misses on the previous simulation and a separate case where a drone bump completed the crossing after the scoring check.
+- The sight and scoring now use the same trailing-edge test. Rim physics already handles ball clearance. A rear bump can complete the crossing and a keeper must reach gold before full clearance. Icing, reverse entries and carried balls retain their rules.
+- 78 tests passed on the Mac. Verified a staged angled goal in solo Chrome and two local multiplayer clients, including replays. Activated ring01 on idle dev, matched the public and running room WASM to the tested build and repeated all ten shots successfully against the downloaded build. Stable unchanged. Next check angled finishes under live keeper pressure.

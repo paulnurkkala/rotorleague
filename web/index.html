@@ -27,9 +27,10 @@
 <button id="sound" class="icon" aria-label="Toggle audio" title="Audio on"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8 M19 5q7 7 0 14"/></svg></button>
 <button id="fullscreen" class="icon" title="Fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
 </div></header>
+<div id="exhibition" aria-label="Bot exhibition match"><span>EXHIBITION</span><b id="demoBlue">0</b><strong id="demoClock">5:00</strong><b id="demoOrange">0</b></div>
 <section id="hero">
 <div class="kicker"><span></span> FPV DRONE SPORT </div>
-<h1>ROTOR<br><em>LEAGUE</em></h1>
+<h1><span class="wordmark">ROTOR<br><em>LEAGUE</em><span class="devStamp">DEV</span></span></h1>
 <div class="match"><select id="teamSize" aria-label="Team size"><option value="2">2v2</option><option value="3" selected>3v3</option></select><span>•</span><select id="map" aria-label="Arena"><option value="0">Summit Arena</option><option value="1">Foundry Bando</option></select><span>•</span>
 <label>Bot aim <select id="botAim" title="Aim and reaction time for both teams">
   <option value="0">Relaxed</option><option value="1" selected>Standard</option><option value="2">Sharp</option>
@@ -67,6 +68,12 @@
 <dialog id="history" aria-label="Changelog">
 <form method="dialog"><button class="close icon" aria-label="Close">×</button></form>
 <h2>Change<em>log</em></h2>
+<h3>Dec 22 · Seeker test</h3>
+<p>Bludgeons get 10% lead assistance at release, limited to about 2°. You can still dodge after the shot leaves the drone.</p>
+<h3>Dec 22 · Exhibition match</h3>
+<p>Watch bots play on your selected map. Move the menu drone with your flight controls. Goalies stay normal size with double catching reach. Blue’s goalie wears gold and Orange’s wears white.</p>
+<h3>Dec 22 · Multiplayer replays</h3>
+<p>Watch the goal together before kickoff. C changes camera. Space skips your view while everyone waits for the same kickoff.</p>
 <h3>Dec 22 · Camera and shortcuts</h3>
 <p>Use ← and → in flight to change field of view or set it in Test Flight’s flight controller. Press ? for hotkeys.</p>
 <h3>Dec 22 · Icing</h3>
@@ -75,7 +82,7 @@
 <h3>Dec 22 · Foundry Bando</h3>
 <p>Fly the open concrete floors at midfield and round the twin towers to score. Select Foundry Bando at home or as captain in the lobby.</p>
 <h3>Dec 22 · Creases and kickoffs</h3>
-<p>First into either shield becomes goalie. Double size and catching range, faster acceleration. Press G to toggle goalie tilt or set the angle in Controls.</p>
+<p>First into either shield becomes goalie. Double catching range, normal size and faster acceleration. Blue goalies wear gold. Orange goalies wear white. Press G to toggle goalie tilt or set the angle in Controls.</p>
 <p>Gold rebounds for the first three seconds after GO. Empty drones fly 20% faster horizontally. Watch your spawn point after a knockout.</p>
 <p>Find bludgeons at all four corners and both sides of midfield. Each refills 20 seconds after firing. Try them and gold in Test Flight.</p>
 <p>Watch for one-minute, 30-second and final countdown alerts. At zero, play continues until a goal or floor contact.</p>

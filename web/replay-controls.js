@@ -1,5 +1,5 @@
 import {goalClip,replayFrame} from './replay.js'
-import {names,worldSize} from './match.js'
+import {multiplayerReplayTicks,names,worldSize} from './match.js'
 
 const $=id=>document.getElementById(id)
 const views=['Sideline','Goal cam','FPV']
@@ -10,7 +10,7 @@ export function replayControls({enter,leave,burst}){
   const seek=$('seek'),instant=$('autoReplay')
   instant.checked=localStorage.getItem('rotor-replays')!=='off'
   instant.onchange=()=>localStorage.setItem('rotor-replays',instant.checked?'on':'off')
-  let clip,origin,playing,t,last,view,oldInput,radio
+  let clip,origin,playing,t,last,view,oldInput,radio,shared,elapsed
   function toggle(active){
     playing=active
     $('replayToggle').textContent=(playing?'Pause':'Play')+(radio?'':' · P')
@@ -22,6 +22,11 @@ export function replayControls({enter,leave,burst}){
   }
   function show(selected,source,input){
     clip=selected;origin=source;t=0;view=-1
+    current.me=clip.me??0
+    shared=clip.me!=null
+    elapsed=0
+    $('replayToggle').hidden=seek.disabled=shared
+    $('replay').querySelector('strong').textContent=shared?'Match replay':'Goal replay'
     oldInput=input
     radio=!!input?.radio
     changeView()
@@ -50,7 +55,15 @@ export function replayControls({enter,leave,burst}){
     t=Number(seek.value)*clip.duration/1000
   }
   return {
+    network(selected,remaining,input){
+      if(selected)show(selected,'play',input)
+      if(!shared||!clip)return
+      if(!remaining){close();return}
+      elapsed=(multiplayerReplayTicks-remaining)/250
+    },
     reset(){
+      clip=null
+      $('replay').hidden=true
       clips.length=0
       $('clips').replaceChildren()
       $('archive').hidden=true
@@ -66,24 +79,25 @@ export function replayControls({enter,leave,burst}){
       if(live&&instant.checked)show(recorded,'play',input)
     },
     review(source,input){show(clips[$('clips').selectedIndex],source,input)},
-    hold(){toggle(false)},
+    hold(){if(!shared)toggle(false)},
     key(code){
       if(code==='KeyC')changeView()
-      if(code==='KeyP')toggle(!playing)
+      if(!shared&&code==='KeyP')toggle(!playing)
       if(['Escape','Space','Enter'].includes(code))close()
     },
     advance(ms,input){
       if(input&&oldInput){
         if(input.hold&&!oldInput.hold){close();return}
         if(input.recover&&!oldInput.recover)changeView()
-        if(input.pause&&!oldInput.pause)toggle(!playing)
+        if(!shared&&input.pause&&!oldInput.pause)toggle(!playing)
       }
       oldInput=input
       const previous=t
-      if(playing)t+=Math.max(0,Math.min(100,ms-last))*.001
+      if(shared)t=Math.max(elapsed,t+Math.max(0,ms-last)*.001)
+      else if(playing)t+=Math.max(0,Math.min(100,ms-last))*.001
       last=ms
       if(previous<clip.finish&&t>=clip.finish)burst(clip.team)
-    if(playing&&t>=clip.duration){close();return}
+      if(playing&&t>=clip.duration){close();return}
       seek.value=Math.round(t/clip.duration*1000)
       replayFrame(clip,t,output)
       current.tilt=output[worldSize+4]

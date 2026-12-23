@@ -195,7 +195,7 @@ export function hud(canvas,camera,data){
         c.lineWidth=5;c.strokeStyle='#ff552e';c.stroke()
       }
     }
-    if(i!==owner)marker(b.slice(0,3),names[i],col)
+    if(i!==owner||isGoalie(state,i))marker(b.slice(0,3),(isGoalie(state,i)?'GK · ':'')+names[i],col)
   }
   const longShot=owner===me&&p[0]*side<0
   if(longShot&&data.sight?.clear)text('ICING  /  CROSS MIDFIELD TO SCORE',x,y-80,'#86ddff','bold 18px Cond')

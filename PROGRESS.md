@@ -76,3 +76,9 @@ Todo suite project: https://todo.thob.io/#/p/rotor-league (slug `rotor-league`).
 - Individual 14-day invites, cookie sign-in, single shared room, sampled guest and signed-in playtest stats, host feedback. No secrets in git. Email authentication, long-term analysis and stable release still pending.
 - Added mirrored Foundry Bando, captain selection, icing (+10 once, no goal or reset), stronger notices, 50–130° FOV slider and shortcuts, ? guide.
 - 65 tests and four Chrome smokes passed. Two Chrome sessions on this Mac verified the live dev site, invites, map sync, flight and returning sign-in. Browser fixture verified icing. No physical-controller or separate-machine tests. Next add shared multiplayer replays.
+
+## 2026-12-22 21:43 EST — Separate stable launch and dev replay update
+
+- Stable rl.thob.io is pinned to bf89d78. Original client and simulation, 52 tests passed. Nginx gates only multiplayer via a separate invite wrapper in /opt/rlstable/bf89d78/scripts/stable-host.mjs. Service rlstable uses loopback 5402 and 5403 and separate /var/lib/rlstable/invites.db. Use /invite then LAN lobby. No new in-game telemetry on this baseline. Keep stable pinned until Paul approves a promotion.
+- Dev showroom01 adds shared goal replays with local camera and skip, normal-sized gold and white goalies with double reach, experimental 10% launch assist, a live bot match behind the interactive menu drone, spinning bells and props, normal pilot camera tilt and a dev-only crossed title.
+- 66 tests and five local Chrome checks passed. Two isolated Chrome sessions verified sign-in, flight and return on each live site, including Foundry selection on dev. No separate device or physical radio test. Next gather friend feedback on latency, seeker strength and goalie readability.

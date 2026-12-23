@@ -96,13 +96,19 @@ export function racer(parent){
     cyl(chassis,black,x,0,z,.224,.145)
     cyl(chassis,alloy,x,.09,z,.19,.045)
     cyl(chassis,copper,x,.165,z,.184,.11)
-    cyl(chassis,black,x,.265,z,.205,.106)
-    cyl(chassis,neon,x,.255,z,.208,.026)
-    cyl(chassis,alloy,x,.327,z,.144,.03)
-    for(let s=0;s<12;s++)cyl(chassis,black,x+.183*Math.sin(s*.524),.16,z+.183*Math.cos(s*.524),.018,.126,6)
+    // Stator and copper stay on the arm. The bell, shaft and prop turn together.
+    const hub=group(drone,x,.37,z)
+    cyl(hub,black,0,-.105,0,.205,.106)
+    cyl(hub,neon,0,-.115,0,.208,.026)
+    cyl(hub,alloy,0,-.043,0,.144,.03)
+    for(let s=0;s<12;s++){
+      const a=s*Math.PI/6
+      cyl(hub,black,.183*Math.sin(a),-.21,.183*Math.cos(a),.018,.126,6)
+      if(s%2===0)box(hub,alloy,.164*Math.sin(a),-.054,.164*Math.cos(a),.032,.012,.07).rotation.y=a
+    }
+    box(hub,lit,0,-.098,.206,.055,.075,.01)
     cyl(chassis,neon,x,-.118,z,.195,.11)
     cyl(chassis,black,x,-.18,z,.115,.045)
-    const hub=group(drone,x,.37,z)
     props.push(hub)
     cyl(hub,black,0,.013,0,.128,.068)
     cyl(hub,silver,0,.074,0,.078,.059,6)
@@ -162,15 +168,15 @@ export function racer(parent){
     const wire=new T.CatmullRomCurve3([new T.Vector3(side*.08,.9,-.83),new T.Vector3(side*.2,.8,-1.26),new T.Vector3(side*.14,.38,-1.28),new T.Vector3(0,.35,-.8)])
     mesh(chassis,new T.TubeGeometry(wire,20,.037,8),side===1?red:black)
   }
-  const cam=group(chassis,0,.313,.846)
-  cam.rotation.x=-.23
+  const cam=group(drone,0,.313,.846)
   box(cam,black,0,0,0,.512,.45,.39,.053)
   for(const [z,r,h,m] of [[.19,.215,.14,alloy],[.26,.207,.12,black],[.322,.19,.018,white],[.336,.177,.032,black],[.355,.143,.02,solid(0x1f3271,.6,.09)],[.369,.11,.01,solid(0x080d1e,.2,.09)]]){
     cyl(cam,m,0,0,z,r,h,48).rotation.x=Math.PI/2
   }
   cyl(cam,flat(0x82cbfe),-.041,.052,.38,.021,.007).rotation.x=Math.PI/2
   bake(chassis)
-  return {drone,props}
+  bake(cam)
+  return {drone,props,cameraMount:cam}
 }
 export function rival(scene,col){
   const g=group(scene),m=flat(col),dark=solid(0x101624),metal=solid(0x77849b,.6)
@@ -201,7 +207,13 @@ export function rival(scene,col){
     }
   }
   bake(g)
-  glow(g,col,1.45,0,.05,0,.44)
+  const beacon=glow(g,col,1.45,0,.05,0,.44)
+  const jersey=g.children.find(part=>part.material===m)
+  const keeper=flat(col===blue?0xffd840:0xffffff)
+  g.setGoalie=active=>{
+    jersey.material=active?keeper:m
+    beacon.material.color.copy(jersey.material.color)
+  }
   glow(g,0xff2939,.65,0,.012,-.395,.7)
   glow(g,0xfff7df,.52,0,.025,.42,.72)
   return g

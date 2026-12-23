@@ -8,7 +8,7 @@ A 2v2 or 3v3 FPV drone sport for solo or LAN play. Five minutes of regulation ar
 
 After setup, run `npm run lan` on one host. Open [the host game](http://127.0.0.1:5177), choose **LAN lobby**, enter a name and share the **Invite pilots** link. Friends open that link on the same subnet in a desktop browser. The first pilot starts the match and sets bot aim. Players are assigned to the smaller team. Blue shoots at orange and orange shoots at blue.
 
-Choose **2v2** or **3v3** on the home screen before solo play or creating a lobby. The captain can change **Team size** before kickoff. The shared lobby allows four pilots in doubles or six in triples. Doubles fields one center and one wing per side and keeps all six bludgeons. Bots occupy unclaimed seats. Join during play to take a bot seat, including its match stats. If a pilot disconnects a bot takes over. Esc opens a personal menu while the server keeps playing. LAN goals have a shared two-second announcement followed by the kickoff countdown. After the result screen the lobby returns for another match. Replays and full pause are available in solo.
+Choose **2v2** or **3v3** on the home screen before solo play or creating a lobby. The captain can change **Team size** before kickoff. The shared lobby allows four pilots in doubles or six in triples. Doubles fields one center and one wing per side and keeps all six bludgeons. Bots occupy unclaimed seats. Join during play to take a bot seat, including its match stats. If a pilot disconnects a bot takes over. Esc opens a personal menu while the server keeps playing. Multiplayer goals have a four-second replay window followed by the shared kickoff countdown. Each pilot can cycle views with C or skip locally with Space. The server controls the clock. After the result screen the lobby returns for another match. Replay scrubbing, goal history and full pause are available in solo.
 
 For a trusted local network only. The host uses HTTP and WebSockets on loopback and private IPv4 interfaces. There are no accounts or passwords. Use `LAN_IP` to select one private interface. Keep this server off the public internet.
 
@@ -46,6 +46,10 @@ Select **Test flight** for untimed flight with gold, six bludgeons and no oppone
 
 **Save & fly** reinitializes the aircraft at its starting point and stores the tune for solo, LAN and Test Flight on this browser. Esc or **Resume** discards edits. **Restore defaults** loads the Pro Spec values into the form for review before saving. These settings change the simulator only.
 
+## Main menu
+
+A separate bot exhibition follows your arena and team size. The camera stays wide and pans and tilts gently. Move the foreground drone with your selected sticks or keyboard controls. The exhibition pauses when you fly and is excluded from player stats.
+
 ## First flight
 
 Choose **Bot aim** on the home screen. Standard is the default. Relaxed gives you more time to dodge and Sharp tracks moving targets more closely. The setting is saved locally and affects bots on both teams. Your flight controller, throws and trajectory preview stay the same.
@@ -56,7 +60,7 @@ The white reticle follows the camera. The gold ball starts 82 cm underneath the 
 
 The **entire dotted path turns green** for a predicted goal in the next three seconds, even if the goal is off-screen. Try banking off the floor, walls or sloped boards. A diamond marks the projected goal-plane crossing. The prediction accounts for static surfaces and spin. Another drone or bludgeon can change the outcome.
 
-Fly into a **violet bludgeon** while empty to collect it. Use the same charge and release control to fire straight down the crosshair. A rising tone and rotating arcs show charge, then a flash and burst mark release. Fired bludgeons glow pink and knock opponents out for three seconds. Line up multiple opponents for a collateral kill. The first bounce off arena geometry ends penetration. A banked shot can still take out one opponent. A hit on the carrier knocks gold away based on the impact angle and relative speed. Friendly drones are safe.
+Fly into a **violet bludgeon** while empty to collect it. Use the same charge and release control to fire. The temporary seeker test nudges human launches 10% toward the predicted intercept of the rival closest to the crosshair within about 20°, capped at about 2° of correction. Shots stay ballistic after release. A rising tone and rotating arcs show charge, then a flash and burst mark release. Fired bludgeons glow pink and knock opponents out for three seconds. Line up multiple opponents for a collateral kill. The first bounce off arena geometry ends penetration. A banked shot can still take out one opponent. A hit on the carrier knocks gold away based on the impact angle and relative speed. Friendly drones are safe.
 
 While another pilot charges, a dashed gold or violet line shows their aim. A blue reticle indicates a teammate and a red one indicates a rival. For a predicted goal the line follows the curved flight path. Near your own goal a small ring appears for an incoming scoring attempt. The blue dot shows your position relative to the opening, looking downfield. Move it into the gold target to intercept.
 
@@ -118,7 +122,7 @@ The simulator arms automatically in midair. Actual rates start at 200 center, 54
 
 ## Creases and respawn
 
-Each 9 m goal sits in a 27 m diameter crease. The first pilot from either side inside becomes goalie. The drone doubles in visible size, catches gold within 2.7 m and accelerates 25% faster. Leaving or getting knocked out passes the role to the longest waiting pilot inside. **G** toggles automatic goalie tilt. Choose the angle in **Controls** (default 15°). A knockout shows your next spawn view until the timer ends.
+Each 9 m goal sits in a 27 m diameter crease. The first pilot from either side inside becomes goalie. Goalies stay normal size, catch gold within 2.7 m and accelerate 25% faster. Blue goalies wear gold and Orange goalies wear white. The GK nameplate keeps the original team color. Leaving or getting knocked out passes the role to the longest waiting pilot inside. **G** toggles automatic goalie tilt. Choose the angle in **Controls** (default 15°). A knockout shows your next spawn view until the timer ends.
 
 ## Feedback and changes
 
@@ -160,6 +164,7 @@ Bots use a reduced acceleration and velocity model with shared possession and co
 - After building, `node scripts/room-bench.mjs` measures simulated room CPU and outgoing snapshot volume without network or database costs.
 
 - `npm test` builds and runs the match and real SITL tests.
+- With a local server running, `node scripts/room-replay-smoke.mjs` stages goals in an isolated two-browser room to check multiplayer replays.
 - With an empty LAN server running, `node scripts/lan-smoke.mjs` checks opposite teams, shared flight, standings, the live menu, disconnection, a late join and a return to solo.
 - After building, `node scripts/bot-bench.mjs` runs 32 seeded six-bot matches per aim level. Supply a positive match count for a shorter or longer comparison. The report separates charged gold throws from redirects and counts a multi-knockout bludgeon as one successful throw.
 - `node scripts/build.mjs --native` also builds the shared library under build/ and runs a native match check. The first native compilation may take several minutes.

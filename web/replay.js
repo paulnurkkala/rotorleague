@@ -1,4 +1,4 @@
-import {worldSize,respawn,weaponCount,weaponOffset,scorer,assister} from './match.js'
+import {countdown,worldSize,respawn,weaponCount,weaponOffset,scorer,assister} from './match.js'
 
 // Record at 62.5 Hz on the simulation clock. Keep just over three seconds
 // of samples in the worker, copying them out only when a goal is confirmed.
@@ -23,6 +23,32 @@ export class GoalRecorder {
     out.set(this.buffer.subarray(start*stride,(start+first)*stride))
     out.set(this.buffer.subarray(0,(this.count-first)*stride),first*stride)
     return out
+  }
+}
+
+// Keep received multiplayer frames locally, including the pilot's own camera.
+// Pack only on a goal. Network snapshots have irregular tick spacing.
+export class NetworkReplay {
+  frames=[]
+  reset(){this.frames.length=0}
+  push(frame){
+    const {world,me}=frame
+    if(world[countdown]){this.reset();return}
+    const tick=world[0]
+    if(this.frames.at(-1)?.world[0]===tick)return
+    this.frames.push(frame)
+    while(this.frames[0].world[0]<tick-800)this.frames.shift()
+    if(!world[4])return
+    if(this.frames.length<2){this.reset();return}
+    const samples=new Float32Array(this.frames.length*stride)
+    this.frames.forEach(({world,quat,tilt},i)=>{
+      const k=i*stride
+      samples.set(world,k)
+      samples.set(quat,k+worldSize)
+      samples[k+worldSize+4]=tilt
+    })
+    this.reset()
+    return {...goalClip(samples),me}
   }
 }
 
@@ -62,7 +88,7 @@ export function replayFrame(clip,time,out=new Float32Array(stride)){
     if(Math.hypot(out[k]-samples[b+k],out[k+1]-samples[b+k+1],out[k+2]-samples[b+k+2])>3)continue
     blend(k,9)
     blend(122+i*3,3)
-    if(i===0&&!out[respawn]){
+    if(i===(clip.me??0)&&!out[respawn+i]){
       let dot=0
       for(let j=worldSize;j<worldSize+4;j++)dot+=out[j]*samples[b+j]
       blend(worldSize,4,dot<0?-1:1)

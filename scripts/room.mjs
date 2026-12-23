@@ -2,7 +2,7 @@ import {readFile} from 'node:fs/promises'
 import {randomInt} from 'node:crypto'
 import {WebSocketServer,WebSocket} from 'ws'
 import {createFlight} from '../public/flight.js'
-import {isGoalie,worldSize,respawn,heldWeapon,countdown} from '../web/match.js'
+import {multiplayerReplayTicks,isGoalie,worldSize,respawn,heldWeapon,countdown} from '../web/match.js'
 import {tuning} from '../web/tuning.js'
 import {pack} from '../web/snapshot.js'
 
@@ -124,7 +124,7 @@ export function room(core){
     }
     if(phase!=='live')return
     // Bound catch-up after host sleep. A goal freezes all clients for
-    // the same 500 restart ticks. Nobody can pause somebody else's clock.
+    // the shared four-second instant replay. Nobody can pause somebody else's clock.
     clock=Math.max(clock,now-80)
     const tick=world[0],before=world[countdown]
     while(now-clock>=4){
@@ -142,10 +142,11 @@ export function room(core){
       }
       for(const s of order)if(world[respawn+s.slot]===1)reset(s)
       core.arena_step()
+      if(!frozen&&world[4])world[4]=multiplayerReplayTicks
       if(world[countdown]===750)for(const s of order)reset(s)
       if(world[5]>=0){
         phase='results'
-        finishAt=now+9000
+        finishAt=now+9000+(world[4]?multiplayerReplayTicks*4:0)
         publish()
         roster()
         return

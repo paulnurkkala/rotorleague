@@ -61,7 +61,9 @@ test('shared room handles teams, synchronized flight, a goal, results, departure
   assert.equal(s[1],1)
   assert.ok(s[4]>0)
   const tick=s[0]
-  for(let i=0;i<24;i++)match.step(t+=80)
+  assert.equal(s[4],996)
+  for(let i=0;i<49;i++)match.step(t+=80)
+  assert.equal(b.ws.packet[4],16)
   assert.equal(s[0],tick)
   match.step(t+=80)
   assert.equal(s[4],0)

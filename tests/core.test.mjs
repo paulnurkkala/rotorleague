@@ -350,7 +350,8 @@ test('a charged bludgeon crosses friendly space, destroys a carrier and forces a
   assert.ok(Math.abs(p[13]-.2)<.001)
   p[9]=0
   run()
-  assert.equal(s[b+3],90)
+  const launchVelocity=s.slice(b+3,b+6)
+  assert.ok(Math.abs(Math.hypot(...launchVelocity)-90)<.001&&launchVelocity[0]>89.9)
   assert.equal(s[b+6],-1)
   assert.equal(s[b+9],s[0])
   for(let tick=0;tick<130&&!s[respawn+3];tick++)run()
@@ -363,7 +364,7 @@ test('a charged bludgeon crosses friendly space, destroys a carrier and forces a
   c.arena_recover(3)
   run(25)
   assert.ok(s[8]>24&&s[10]<14)
-  assert.equal(s[b+3],90,'no second impulse from the released ball')
+  assert.deepEqual(s.slice(b+3,b+6),launchVelocity,'no second impulse from the released ball')
   run(724)
   assert.equal(s[respawn+3],1)
   run()
@@ -704,4 +705,28 @@ test('bots finish a timed match with deterministic outcomes',()=>{
     return s
   }
   assert.deepEqual(simulate(),simulate())
+})
+
+test('seeker leads a moving rival once, preserves launch speed and ignores teammates and wide targets',()=>{
+  function fire(y,vy){
+    const {s,p,run}=setup()
+    clearLane(s)
+    const b=weaponOffset(0)
+    s.set([-23,0,16,0,0,0],b)
+    s.set([7,y,16,0,vy,0],62)
+    s.set([-8,0,16],34)
+    run()
+    assert.equal(s[b+6],0)
+    p[10]=1
+    run()
+    const v=s.slice(b+3,b+6)
+    s[66]=-vy
+    run(15)
+    assert.deepEqual(s.slice(b+3,b+6),v)
+    assert.ok(Math.abs(Math.hypot(...v)-90)<.001)
+    return v[1]
+  }
+  assert.ok(Math.abs(fire(0,9)-.9)<.02)
+  assert.ok(Math.abs(fire(8,30))<3.15)
+  assert.equal(fire(24,0),0)
 })

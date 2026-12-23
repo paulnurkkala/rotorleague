@@ -3,10 +3,11 @@ import {multiplayer,online} from './lan.js'
 import {tuner} from './tuner.js'
 import {arena,foundry} from './arena.js'
 import {racer,rival,orb,glow,blue,orange,bludgeon,explosion} from './models.js'
-import {icePilot,iceTick,mapId,spawnOffset,isGoalie,weaponCount,weaponOffset,respawn,respawnTicks,heldWeapon,names,pilotStats,statsOffset} from './match.js'
+import {worldSize,icePilot,iceTick,mapId,spawnOffset,isGoalie,weaponCount,weaponOffset,respawn,respawnTicks,heldWeapon,names,pilotStats,statsOffset} from './match.js'
 import {shotSound} from './shot-fx.js'
 import {getFov,setFov,configure,sticks,key,clearKeys,refreshMeters,pilot,adjustTilt} from './controls.js'
 import {hud} from './hud.js'
+import {NetworkReplay} from './replay.js'
 import {replayControls} from './replay-controls.js'
 import {goalEffects,replayCamera} from './replay-view.js'
 import {matchSound} from './match-sound.js'
@@ -19,7 +20,7 @@ map.onchange=()=>{
   localStorage.setItem('rotor-map',map.value)
   if(ready)init()
 }
-let buildings
+let buildings,exhibition
 const teamSize=$('teamSize')
 if(localStorage.getItem('rotor-team-size')==='2')teamSize.value='2'
 teamSize.onchange=()=>{
@@ -33,7 +34,7 @@ const renderer=new T.WebGLRenderer({canvas:$('view'),antialias:true,powerPrefere
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.05,750)
 const showroom=new T.Scene(),portrait=new T.PerspectiveCamera(38,1,.02,50)
 renderer.autoClear=false
-const {drone,props}=racer(showroom)
+const {drone,props,cameraMount}=racer(showroom)
 const sun=new T.DirectionalLight(0xffefe1,3.1)
 sun.position.set(4,6,6)
 const rim=new T.DirectionalLight(0xffad69,5.2)
@@ -53,21 +54,29 @@ let sound=true,audio,motor,gain,shots,stadium,lastInput=''
 let wasRecover=false,wasPause=false,lastSent=0
 let practice=false
 const editor=tuner({apply:tuning=>send('tune',{tuning}),resume:play,exit:home})
+const netReplay=new NetworkReplay()
 const lan=multiplayer({
   audio:enableAudio,
   receive(data,first){
     if(first){
+      netReplay.reset()
       frame=null
       award=null
       replays.reset()
       begin(sticks()||{})
     }
-    receive(data)
+    const clip=netReplay.push(data)
+    const show=clip&&mode==='play'
+    receive(data,show)
+    if(show||mode==='replay')replays.network(show?clip:null,data.world[4],sticks())
   },
   waiting:restoreMenu,
   quit:restoreMenu
 })
 function restoreMenu(){
+  netReplay.reset()
+  replays.reset()
+  effects.hide()
   record('end')
   mode='menu'
   $('pause').close()
@@ -86,6 +95,7 @@ let award=null,boardUpdate=0
 let rematch=false,restartAt=0
 const replays=replayControls({
   enter(){
+    hotkeys.close()
     mode='replay'
     $('pause').close()
     $('hud').hidden=$('board').hidden=true
@@ -166,6 +176,7 @@ worker.onmessage=({data})=>{
   if(data.tuned||data.tuneError)return editor.finish(data.tuned,data.tuneError)
   if(data.error)return failure(data.error)
   if(data.dimensions){
+    exhibition=createExhibition(data.arenaModule)
     cage=arena(scene,data.dimensions)
     buildings=foundry(scene,data.blocks)
     init()
@@ -179,7 +190,7 @@ worker.onmessage=({data})=>{
     receive(data)
   }
 }
-function receive(data){
+function receive(data,sharedGoal=false){
     if(mode==='play'&&frame&&data.world[iceTick]>0&&data.world[iceTick]!==frame.world[iceTick]){
       const who=data.world[icePilot]
       award={text:who===(data.me??0)?'ICING  +10  ·  NO GOAL':'ICING  ·  '+names[who]+'  ·  PLAY ON',until:performance.now()+2400}
@@ -197,7 +208,7 @@ function receive(data){
       }
       if(sound)shots.update(s,prev,camera,me)
       if(sound)stadium.update(s,prev,me)
-      if(lan.playing&&s[4]&&!prev[4]&&sound)stadium.goal(s[6])
+      if(!sharedGoal&&lan.playing&&s[4]&&!prev[4]&&sound)stadium.goal(s[6])
       if(data.goal)tone(540,.20)
       else if(prev[respawn+me]&&!s[respawn+me])tone(410,.25)
       else if(heldWeapon(s,me)>=0&&heldWeapon(prev,me)<0)tone(740,.23)
@@ -214,7 +225,7 @@ function receive(data){
         restartAt=performance.now()+1200
       }
     }
-    if(frame.world[5]>=0&&(mode==='play'||mode==='pause')){
+    if(!sharedGoal&&frame.world[5]>=0&&(mode==='play'||mode==='pause')){
       // A final snapshot can arrive just after the pilot paused.
       mode='play'
       pause(true)
@@ -388,6 +399,10 @@ window.addEventListener('keydown',e=>{
     }
     return
   }
+  if(mode==='menu'&&!document.querySelector('dialog[open]')&&!e.target.matches('input,textarea,select,[contenteditable]')){
+    if(['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','ShiftLeft','ControlLeft'].includes(e.code))key(e.code,true)
+    return
+  }
   if(mode!=='play')return
   e.preventDefault()
   if(e.code==='Tab'){
@@ -424,6 +439,7 @@ window.addEventListener('keyup',e=>{
   if(mode==='play')poll()
 })
 window.addEventListener('blur',()=>{
+  clearKeys()
   if(lan.playing){clearKeys();if(mode==='play')send('pause');lastInput='';return}
   if(mode==='replay')replays.hold()
   else pause()
@@ -482,8 +498,16 @@ function renderFlight(replay=null){
     camera.fov=getFov()
   }else replayCamera(camera,s,replay.clip,replay.time,replay.view)
   camera.updateProjectionMatrix()
+  drawWorld(data,me,onboard)
+  if(replay)effects.update(replay.clip,s,replay.time)
+  renderer.render(scene,camera)
+  if(replay)return
+  drawHud()
+}
+function drawWorld(data,me,onboard){
+  const {world:s,quat:[w,x,y,z]}=data
   buildings.visible=s[mapId]===1
-  cage.material.opacity=.13
+  cage.material.opacity=me<0?.044:.13
   for(let i=0;i<6;i++){
     const k=20+i*14,g=aircraft[i]
     g.visible=!practice&&(!onboard||i!==me)&&!s[respawn+i]
@@ -492,7 +516,8 @@ function renderFlight(replay=null){
     if(onboard&&i===me)bursts[i].g.visible=false
     // Raise the silhouette's apparent width at range without touching
     // the match collision hull or altering close-up scale.
-    g.scale.setScalar((isGoalie(s,i)?2:1)*1.23*Math.min(2.15,Math.max(1,g.position.distanceTo(camera.position)*.031)))
+    g.setGoalie(isGoalie(s,i))
+    g.scale.setScalar(1.23*Math.min(2.15,Math.max(1,g.position.distanceTo(camera.position)*.031)))
     const stun=s[104+i]/250
     const jolt=s[116+i]/75,axis=122+i*3
     const q=data.quats?.[i]
@@ -512,9 +537,8 @@ function renderFlight(replay=null){
   energy.material.opacity=charge*(.48+.3*Math.sin(s[0]*.16))+flash*.8
   energy.scale.setScalar(4+charge*4+flash*7)
   ball.rotation.set(s[0]*.002,s[0]*.003,0)
-  if(replay)effects.update(replay.clip,s,replay.time)
-  renderer.render(scene,camera)
-  if(replay)return
+}
+function drawHud(){
   frame.fast=quality.value==='fast'||(quality.value==='auto'&&scale<.85)
   frame.radio=pilot.radio
   frame.goalieHint=performance.now()<goalieNotice?(pilot.autoTilt?pilot.goalTilt+'°':'OFF'):null
@@ -527,28 +551,68 @@ function renderFlight(replay=null){
   }
   hud($('hud'),camera,frame)
 }
+// A separate instance keeps exhibition goals out of live games and player stats.
+function createExhibition(module){
+  const sim=new WebAssembly.Instance(module).exports
+  const world=new Float32Array(sim.memory.buffer,sim.arena_reset(0),worldSize)
+  const data={world,quat:[1,0,0,0]}
+  let selection='',debt=0,finished=0
+  return dt=>{
+    const id=map.value+'/'+teamSize.value
+    if(selection!==id||finished>4){
+      selection=id
+      sim.arena_reset_teams(0,Math.floor(Math.random()*4294967296),Number(teamSize.value))
+      sim.arena_set_map(Number(map.value))
+      // Start with the opening race already underway.
+      for(let i=0;i<1060;i++)sim.arena_step()
+      finished=debt=0
+    }
+    if(world[5]>=0)finished+=dt
+    debt+=dt*250
+    while(debt>=1){sim.arena_step();debt--}
+    const secs=Math.ceil(world[7])
+    const clock=world[5]>=0?'FT':world[4]?'GOAL':secs?Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'):'OT'
+    if($('demoClock').textContent!==clock)$('demoClock').textContent=clock
+    for(const [i,key] of ['demoBlue','demoOrange'].entries()){
+      if($(key).textContent!==String(world[i+1]))$(key).textContent=world[i+1]
+    }
+    return data
+  }
+}
+const homeFocus=new T.Vector3(3,14,-22),homeTarget=new T.Vector3()
+const pose={roll:0,pitch:0,yaw:0,lift:0,spin:0,last:0}
 function renderHome(t){
-  ball.visible=false
-  for(const g of aircraft)g.visible=false
-  for(const {g} of weapons)g.visible=false
-  for(const {g} of bursts)g.visible=false
+  const dt=Math.min(.1,t-pose.last)
+  pose.last=t
+  const data=exhibition(dt),s=data.world
   camera.fov=58
   camera.position.set(-21,24,39)
-  camera.lookAt(3,14,-22)
+  homeTarget.set(3+s[9]*.19,14+(s[10]-16)*.17,-22-s[8]*.12)
+  homeFocus.lerp(homeTarget,1-Math.exp(-dt*1.6))
+  camera.lookAt(homeFocus)
   camera.rotation.z=-.075
   camera.updateProjectionMatrix()
-  buildings.visible=map.value==='1'
-  cage.material.opacity=.044
+  drawWorld(data,-1,false)
   renderer.render(scene,camera)
   renderer.clearDepth()
   const narrow=portrait.aspect<=1
   const depth=8.8/Math.min(1,portrait.aspect*(narrow?1.64:.72))
   portrait.position.set(0,0,depth)
   const span=depth*Math.tan(19*Math.PI/180)
-  drone.position.set((narrow?.07:.39)*span*portrait.aspect,(narrow?.37:-.03)*span+Math.sin(t*1.6)*.045,0)
-  drone.rotation.order='ZXY'
-  drone.rotation.set(.30+Math.sin(t*.7)*.03,-.59+Math.sin(t*.45)*.078,-.18)
-  for(let i=0;i<4;i++)props[i].rotation.y=(i%3?1:-1)*(.18*t+.22*i)
+  const input=document.querySelector('dialog[open]')?null:sticks()
+  const lift=input?.radio?(pilot.spring?2*input.throttle-1:input.throttle):input?.throttle??0
+  const ease=1-Math.exp(-dt*8)
+  for(const axis of ['roll','pitch','yaw','lift']){
+    const value=axis==='lift'?lift:input?.[axis]??0
+    pose[axis]+=(value-pose[axis])*ease
+  }
+  cameraMount.rotation.x=-pilot.tilt*Math.PI/180
+  pose.spin+=dt*(2.3+Math.max(0,pose.lift)*16+Math.abs(pose.pitch)*5+Math.abs(pose.roll)*5+Math.abs(pose.yaw)*4)
+  drone.position.set((narrow?.07:.39)*span*portrait.aspect-.18*pose.roll,
+    (narrow?.37:-.03)*span+Math.sin(t*1.6)*.045+pose.lift*span*.17,.24*pose.pitch)
+  drone.rotation.set(.30+Math.sin(t*.7)*.03+pose.pitch*.54,
+    -.59+Math.sin(t*.45)*.078-pose.yaw*1.1,-.18+pose.roll*.66,'YXZ')
+  for(let i=0;i<4;i++)props[i].rotation.y=(i%3?1:-1)*(pose.spin+.22*i)
   renderer.render(showroom,portrait)
 }
 function render(ms){

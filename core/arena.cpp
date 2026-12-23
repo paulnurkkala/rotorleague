@@ -533,6 +533,38 @@ void disarm(int k){
   b.vel={};
 }
 float bludgeonSpeed(float charge){return 48+42*charge;}
+// Playtest assist for human throws. Bots already lead their targets in ai().
+constexpr float seeker=.10f;
+Vec bludgeonAim(int i){
+  const Pilot& p=game.pilots[i];
+  Vec aim=unit(p.aim),best=aim;
+  if(bot(i)||seeker==0)return aim;
+  float alignment=.94f; // within roughly 20 degrees of the reticle
+  float speed=bludgeonSpeed(p.charge);
+  for(int j=i<3?3:0,end=j+3;j<end;j++){
+    if(game.respawn[j])continue;
+    const Pilot& target=game.pilots[j];
+    Vec gap=target.pos-p.pos;
+    float score=dot(unit(gap),aim);
+    if(score<=alignment)continue;
+    Vec lead=gap;
+    for(int n=0;n<3;n++)lead=gap+target.vel*(length(lead)/speed);
+    const float distance=length(lead);
+    if(distance>speed*armedTicks*dt)continue;
+    // Preserve bank shots and avoid pulling aim toward occluded opponents.
+    const Vec ray=unit(lead);
+    bool blocked=false;
+    for(float d=.5f;d<distance;d+=.5f){
+      Vec point=p.pos+ray*d,v=ray;
+      bounds(point,v,smallRadius,1,1);
+      if(dot(v,ray)<.9999f){blocked=true;break;}
+    }
+    if(blocked)continue;
+    best=ray;
+    alignment=score;
+  }
+  return unit(aim+limit((best-aim)*seeker,.034f));
+}
 void bludgeonStep(int k,Vec oldBall){
   Bludgeon& b=weapon(k);
   BludgeonFlight& flight=flights[k];
@@ -556,7 +588,7 @@ void bludgeonStep(int k,Vec oldBall){
     b.armed=armedTicks;
     flight={};
     b.origin=b.pos=p.pos;
-    b.vel=unit(p.aim)*bludgeonSpeed(p.charge);
+    b.vel=bludgeonAim(i)*bludgeonSpeed(p.charge);
     p.charge=0;
   }
   Vec from=b.pos,incoming=b.vel;
@@ -1088,7 +1120,7 @@ RL Vec* arena_aim(int slot){
   const Pilot& p=game.pilots[slot];
   const bool gold=game.owner==slot;
   end=gold?socket(p):p.pos;
-  Vec direction=unit(p.aim);
+  Vec direction=!gold&&held(slot)>=0?bludgeonAim(slot):unit(p.aim);
   for(int n=0;n<600;n++){
     end=end+direction*.25f;
     Vec v=direction;

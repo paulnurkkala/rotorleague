@@ -4,7 +4,7 @@ import {tuning} from './tuning.js'
 import {sights} from './snapshot.js'
 import {GoalRecorder} from './replay.js'
 
-const {instance:{exports:core}}=await WebAssembly.instantiateStreaming(fetch('./arena.wasm'))
+const {module:arenaModule,instance:{exports:core}}=await WebAssembly.instantiateStreaming(fetch('./arena.wasm'))
 const world=new Float32Array(core.memory.buffer,core.arena_reset(1),worldSize)
 const player=world.subarray(20,34)
 let selectedMap=0
@@ -130,4 +130,4 @@ onmessage=async({data})=>{
 }
 setInterval(update,2)
 const blocks=new Float32Array(core.memory.buffer,core.arena_obstacles(),6*core.arena_obstacle_count()).slice()
-postMessage({blocks,dimensions:[...world.slice(14,20),...world.slice(corner,knockoutCount)]})
+postMessage({arenaModule,blocks,dimensions:[...world.slice(14,20),...world.slice(corner,knockoutCount)]})

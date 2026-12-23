@@ -3,7 +3,7 @@ import {multiplayer,online} from './lan.js'
 import {tuner} from './tuner.js'
 import {arena,foundry} from './arena.js'
 import {racer,rival,orb,glow,blue,orange,bludgeon,explosion} from './models.js'
-import {worldSize,carrierKnockout,icePilot,iceTick,mapId,spawnOffset,isGoalie,weaponCount,weaponOffset,respawn,respawnTicks,heldWeapon,names,pilotStats,statsOffset} from './match.js'
+import {worldSize,knockoutAward,icePilot,iceTick,mapId,spawnOffset,isGoalie,weaponCount,weaponOffset,respawn,respawnTicks,heldWeapon,names,pilotStats,statsOffset} from './match.js'
 import {shotSound} from './shot-fx.js'
 import {getFov,setFov,configure,sticks,key,clearKeys,refreshMeters,pilot,adjustTilt} from './controls.js'
 import {hud} from './hud.js'
@@ -125,7 +125,7 @@ function standings(element){
   })
   element.innerHTML=`<table class="standings">
     <caption>Shot % shows accuracy. Save % shows how many of the other team's shots on target you stopped.<br>
-    Goal +100 · Save +80 · Knockout +40 (gold carrier +60) · Assist +25 · On target or icing +10</caption>
+    Goal +100 · Save +80 · KO +40 · Goalie bonus +40 · Carrier bonus +20 · Assist +25 · On target or icing +10</caption>
     <thead><tr><th>Pilot</th><th>Pts</th><th>Goals</th><th>Assists</th><th>On target</th><th>Saves</th><th>KOs</th></tr></thead>
     <tbody>${rows.join('')}</tbody></table>`
   element.querySelectorAll('tbody tr').forEach(row=>row.cells[0].textContent=names[row.dataset.slot])
@@ -215,8 +215,8 @@ function receive(data,sharedGoal=false){
       const s=data.world,prev=frame.world,k=statsOffset(me)
       const earned=s[k]-prev[k]
       if(earned>0&&s[iceTick]===prev[iceTick]){
-        const event=carrierKnockout(s,prev,me)?'CARRIER KO':s[k+1]>prev[k+1]?'GOAL':s[k+4]>prev[k+4]?'SAVE':s[k+6]>prev[k+6]?'ASSIST':
-          s[k+5]>prev[k+5]?'KNOCKOUT':'ON TARGET'
+        const event=knockoutAward(s,prev,me)||(s[k+1]>prev[k+1]?'GOAL':s[k+4]>prev[k+4]?'SAVE':s[k+6]>prev[k+6]?'ASSIST':
+          s[k+5]>prev[k+5]?'KNOCKOUT':'ON TARGET')
         award={text:event+'  +'+earned,until:performance.now()+2200}
       }
       if(sound)shots.update(s,prev,camera,me)

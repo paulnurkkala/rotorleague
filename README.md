@@ -148,10 +148,13 @@ Hold Tab during play or pause to see all active pilots. Points carry across kick
 | --- | ---: |
 | Score a goal | 100 |
 | Stop a goal-bound shot with a catch, deflection or bludgeon | 80 |
-| Knock out the gold carrier with a bludgeon | 60 including the 20-point bonus |
-| Knock out any other opponent with a bludgeon | 40 per opponent |
+| Knock out an opponent with a bludgeon | 40 per opponent |
+| Active goalie bonus | +40 |
+| Gold carrier bonus | +20 |
 | Complete the pass leading to a teammate's goal | 25 |
 | Shoot on target | 10 |
+
+The bonuses stack. A goalie knockout earns 80 points, or 100 if the goalie holds gold at impact. Other pilots in the crease receive no goalie bonus.
 
 Shot accuracy is the fraction of attempts predicted to score within three seconds of release. Every deliberate bot shot counts, including short shots and rim hits. Bot passes count only if projected to score. Human throws count when they reach the attacking goal plane or approach within roughly 5.5 m of the goal center. Bludgeon redirects count when they send gold to the goal plane. A scoring shot can earn both bonuses. Save percentage is the fraction of the other team's on-target shots that this pilot personally stopped. A deflection that stays on course earns no save. Own goals count for the opposing team without a personal scoring bonus.
 

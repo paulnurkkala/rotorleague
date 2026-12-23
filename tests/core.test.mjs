@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {worldSize,carrierKnockout,weaponOffset,weaponCount,respawn,killer,knockoutCount,latestKnockout,
+import {worldSize,knockoutAward,isGoalie,weaponOffset,weaponCount,respawn,killer,knockoutCount,latestKnockout,
   lane,kickoffAge,scorer,assister,pilotStats,countdown,overtime} from '../web/match.js'
 const module=new WebAssembly.Module(readFileSync('public/arena.wasm'))
 function setup(mask=63,opening=false){
@@ -184,7 +184,7 @@ test('one bludgeon passes through a carrier and a second opponent downrange',()=
   assert.equal(s[b+3],85)
   assert.equal(s[knockoutCount+4],2)
   assert.equal(pilotStats(s,0).points,100)
-  assert.equal(carrierKnockout(s,before,0),true)
+  assert.equal(knockoutAward(s,before,0),'CARRIER KO')
   assert.ok(s[8]>4&&s[10]<15)
 })
 test('carrier KO awards 60 for gold, 40 for violet or empty, on either team',()=>{
@@ -201,8 +201,33 @@ test('carrier KO awards 60 for gold, 40 for violet or empty, on either team',()=
     run(5)
     assert.equal(pilotStats(s,shooter).knockouts,1)
     assert.equal(pilotStats(s,shooter).points,payload==='gold'?60:40)
-    assert.equal(carrierKnockout(s,before,shooter),payload==='gold')
-    assert.equal(carrierKnockout(s,before,victim),false)
+    assert.equal(knockoutAward(s,before,shooter),payload==='gold'?'CARRIER KO':'')
+    assert.equal(knockoutAward(s,before,victim),'')
+  }
+})
+test('only the active home goalie awards 80, or 100 with gold, before the crease transfers',()=>{
+  for(const shooter of [0,3])for(const carrier of [false,true])for(const first of [false,true]){
+    const {s,run}=setup()
+    const keeper=3-shooter,side=shooter===0?1:-1
+    const victim=first?keeper:keeper+1
+    s.set([side*26,9,16],20+14*(keeper+2))
+    s.set([side*44,0,16],20+14*keeper)
+    s.set([side*44,6,16],20+14*(keeper+1))
+    s.set([0,0,35],8)
+    if(carrier)s[3]=victim
+    run()
+    assert.ok(isGoalie(s,keeper))
+    const before=s.slice()
+    s.set([side*42.6,first?0:6,16,90*side,0,0,-1,500,shooter],weaponOffset(0))
+    run(5)
+    assert.equal(s[killer+victim],shooter)
+    assert.ok(isGoalie(s,first?keeper+1:keeper))
+    const stats=pilotStats(s,shooter)
+    assert.equal(stats.knockouts,1)
+    assert.equal(stats.points-stats.onTarget*10,(first?80:40)+(carrier?20:0))
+    const label=first?(carrier?'GOALIE + CARRIER KO':'GOALIE KO'):(carrier?'CARRIER KO':'')
+    assert.equal(knockoutAward(s,before,shooter),label)
+    assert.equal(knockoutAward(s,before,victim),'')
   }
 })
 test('after a wall bank only the first rival is destroyed',()=>{

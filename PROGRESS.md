@@ -131,3 +131,8 @@ Todo suite project: https://todo.thob.io/#/p/rotor-league (slug `rotor-league`).
 - Latest solo totals showed one more attempt without target credit. No flight path was recorded, so the specific shot remains unconfirmed. Reproduced ten clean angled misses on the previous simulation and a separate case where a drone bump completed the crossing after the scoring check.
 - The sight and scoring now use the same trailing-edge test. Rim physics already handles ball clearance. A rear bump can complete the crossing and a keeper must reach gold before full clearance. Icing, reverse entries and carried balls retain their rules.
 - 78 tests passed on the Mac. Verified a staged angled goal in solo Chrome and two local multiplayer clients, including replays. Activated ring01 on idle dev, matched the public and running room WASM to the tested build and repeated all ten shots successfully against the downloaded build. Stable unchanged. Next check angled finishes under live keeper pressure.
+
+## 2026-12-22 22:38 EST — Goalie knockout bonus
+
+- Scoring checks the active role at impact, before the crease transfers. The goalie bonus adds 40 to the usual 40 and stacks with the 20-point gold carrier bonus. Updated the HUD, standings and rules.
+- 79 tests passed, including both teams, waiting defenders and role transfer. Two local Chrome clients confirmed only the shooter received GOALIE KO +80. Deploy together with the replay visibility changes.

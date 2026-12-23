@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {multiplayer,online} from './lan.js'
+import {multiplayer,online,gameSpeed} from './lan.js'
 import {tuner} from './tuner.js'
 import {arena,foundry} from './arena.js'
 import {racer,rival,orb,glow,blue,orange,bludgeon,explosion} from './models.js'
@@ -101,6 +101,7 @@ let tiltUntil=0,fovUntil=0
 let award=null,boardUpdate=0
 let playWhenReady=false,restartAt=0
 const replays=replayControls({
+  gameSpeed,
   enter(){
     hotkeys.close()
     mode='replay'
@@ -173,7 +174,7 @@ function init(){
   $('controls').disabled=true
   $('homeMap').textContent=map.selectedOptions[0].text.toUpperCase()
   map.disabled=teamSize.disabled=true
-  send('init',{input:sticks()||{tilt:pilot.tilt*Math.PI/180},rates:pilot.rates,tuning:pilot.tuning,mapId:Number(map.value),teamSize:Number(teamSize.value)})
+  send('init',{gameSpeed,input:sticks()||{tilt:pilot.tilt*Math.PI/180},rates:pilot.rates,tuning:pilot.tuning,mapId:Number(map.value),teamSize:Number(teamSize.value)})
 }
 function failure(msg){
   $('notice').textContent='Flight controller unavailable. '+msg
@@ -249,7 +250,7 @@ function receive(data,sharedGoal=false){
       replays.record(data.goal,mode==='play',sticks())
       if(mode==='play'){
         if(sound)stadium.goal(data.world[6])
-        restartAt=performance.now()+1200
+        restartAt=performance.now()+1200/gameSpeed
       }
     }
     if(!sharedGoal&&frame.world[5]>=0&&(mode==='play'||mode==='pause')){
@@ -745,7 +746,7 @@ function previewArenas(){
   previewsReady=true
 }
 function renderHome(t){
-  const dt=Math.min(.1,t-pose.last)
+  const dt=Math.min(.1,t-pose.last)*gameSpeed
   pose.last=t
   const data=exhibition(dt),s=data.world
   camera.fov=58

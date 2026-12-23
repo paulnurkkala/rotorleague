@@ -19,7 +19,7 @@ function reset(seat){
   seat.flight.reset(seat.slot>=3)
   seat.tap=false
 }
-export function room(core){
+export function room(core,gameSpeed=1){
   const world=new Float32Array(core.memory.buffer,core.arena_reset(0),worldSize)
   const seats=Array(6).fill(null),order=[]
   let phase='lobby',finishAt=0,clock=0,teamSize=3,mapId=0
@@ -93,7 +93,7 @@ export function room(core){
       core.arena_set_map(mapId)
       core.arena_set_bot_aim([0,1,2].includes(data.botAim)?data.botAim:1)
       for(const q of order){reset(q);q.input=neutral(q.input.tilt)}
-      clock=now
+      clock=now*gameSpeed
       phase='live'
       roster()
       publish()
@@ -122,9 +122,12 @@ export function room(core){
     if(phase!=='live')return
     // Bound catch-up after host sleep. A goal freezes all clients for
     // the shared instant replay. Nobody can pause somebody else's clock.
-    clock=Math.max(clock,now-80)
+    // Scale only simulation time. Input freshness and socket deadlines
+    // continue to use the wall clock, even in a faster playtest.
+    const simNow=now*gameSpeed
+    clock=Math.max(clock,simNow-80*gameSpeed)
     const tick=world[0],before=world[countdown]
-    while(now-clock>=4){
+    while(simNow-clock>=4){
       clock+=4
       const frozen=world[4]||world[countdown]
       for(const s of order){
@@ -143,7 +146,7 @@ export function room(core){
       if(world[countdown]===750)for(const s of order)reset(s)
       if(world[5]>=0){
         phase='results'
-        finishAt=now+9000+(world[4]?multiplayerReplayTicks*4:0)
+        finishAt=now+9000+(world[4]?multiplayerReplayTicks*4/gameSpeed:0)
         publish()
         roster()
         return
@@ -154,9 +157,9 @@ export function room(core){
   return {step,join,leave,message,seats,world,get phase(){return phase},get capacity(){return teamSize*2}}
 }
 
-export async function createLobby(){
+export async function createLobby(gameSpeed=1){
   const {instance:{exports:core}}=await WebAssembly.instantiate(await readFile('public/arena.wasm'))
-  const match=room(core)
+  const match=room(core,gameSpeed)
   const wss=new WebSocketServer({noServer:true,maxPayload:1024,perMessageDeflate:false})
   const timer=setInterval(()=>match.step(performance.now()),12)
   const reserved=new Set()

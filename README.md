@@ -24,6 +24,8 @@ Use the dev URL for solo Test Flight and solo matches. The first signed-in pilot
 
 Run the Node 24 service with `--playtest` and a private `ROTOR_DB` path behind the rldev HTTPS proxy. Use `node scripts/playtest.mjs 6` with the same database as the service to issue six invitations. Keep codes out of logs and version control. Use the returned code as the URL fragment `#invite=CODE`. The normal LAN and solo commands do not enable this service.
 
+For the temporary speed trial, create an empty `public/.speed-test` in just the chosen dev release before starting the service. At startup `--playtest` checks for this file and sets both browser and server simulation clocks to 1.5×. The simulation still uses 4 ms steps and now runs 375 steps per real second. A fresh release without the marker restores normal speed. Refresh open tabs after a change. Event timestamps stay in real time and ticks measure simulated play.
+
 Dev collects client-reported start, periodic and end snapshots with a random run ID, mode, tick, score and seat stats. Guest sessions lack a pilot ID. These samples are for playtest analysis only. They can include inherited bot stats. Keep feedback storage separate.
 
 ## Run locally

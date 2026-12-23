@@ -4,7 +4,7 @@ import {multiplayerReplayTicks,names,worldSize} from './match.js'
 const $=id=>document.getElementById(id)
 const views=['Sideline','Goal cam','FPV']
 const clock=s=>s>0?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'OT'
-export function replayControls({enter,leave,burst}){
+export function replayControls({enter,leave,burst,gameSpeed=1}){
   const clips=[],output=new Float32Array(worldSize+5)
   const current={world:output.subarray(0,worldSize),quat:output.subarray(worldSize,worldSize+4)}
   const seek=$('seek'),instant=$('autoReplay')
@@ -93,8 +93,9 @@ export function replayControls({enter,leave,burst}){
       }
       oldInput=input
       const previous=t
-      if(shared)t=Math.max(elapsed,t+Math.max(0,ms-last)*.001)
-      else if(playing)t+=Math.max(0,Math.min(100,ms-last))*.001
+      const dt=Math.max(0,ms-last)
+      if(shared)t=Math.max(elapsed,t+dt*.001*gameSpeed)
+      else if(playing)t+=Math.min(100,dt)*.001*gameSpeed
       last=ms
       if(previous<clip.finish&&t>=clip.finish)burst(clip.team)
       if(playing&&t>=clip.duration){close();return}

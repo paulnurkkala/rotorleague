@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {worldSize,weaponOffset,weaponCount,respawn,killer,knockoutCount,latestKnockout,
+import {worldSize,carrierKnockout,weaponOffset,weaponCount,respawn,killer,knockoutCount,latestKnockout,
   lane,kickoffAge,scorer,assister,pilotStats,countdown,overtime} from '../web/match.js'
 const module=new WebAssembly.Module(readFileSync('public/arena.wasm'))
 function setup(mask=63,opening=false){
@@ -177,12 +177,33 @@ test('one bludgeon passes through a carrier and a second opponent downrange',()=
   s[3]=3
   run()
   const b=weaponOffset(0)
+  const before=s.slice()
   s.set([-2,0,16,85,0,0,-1,500,0],b)
   run(36)
   assert.ok(s[respawn+3]>0&&s[respawn+4]>0)
   assert.equal(s[b+3],85)
   assert.equal(s[knockoutCount+4],2)
+  assert.equal(pilotStats(s,0).points,100)
+  assert.equal(carrierKnockout(s,before,0),true)
   assert.ok(s[8]>4&&s[10]<15)
+})
+test('carrier KO awards 60 for gold, 40 for violet or empty, on either team',()=>{
+  for(const shooter of [0,3])for(const payload of ['gold','violet','empty']){
+    const {s,run}=setup()
+    const victim=3-shooter,side=shooter===0?1:-1
+    s.set([0,0,16],20+14*victim)
+    s.set([0,0,35],8)
+    if(payload==='gold')s[3]=victim
+    if(payload==='violet')s[weaponOffset(1)+6]=victim
+    run()
+    const before=s.slice()
+    s.set([-side*1.4,0,16,90*side,0,0,-1,500,shooter],weaponOffset(0))
+    run(5)
+    assert.equal(pilotStats(s,shooter).knockouts,1)
+    assert.equal(pilotStats(s,shooter).points,payload==='gold'?60:40)
+    assert.equal(carrierKnockout(s,before,shooter),payload==='gold')
+    assert.equal(carrierKnockout(s,before,victim),false)
+  }
 })
 test('after a wall bank only the first rival is destroyed',()=>{
   const {s,run}=setup()

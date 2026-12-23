@@ -148,7 +148,8 @@ Hold Tab during play or pause to see all active pilots. Points carry across kick
 | --- | ---: |
 | Score a goal | 100 |
 | Stop a goal-bound shot with a catch, deflection or bludgeon | 80 |
-| Knock out an opponent with a bludgeon | 40 per opponent |
+| Knock out the gold carrier with a bludgeon | 60 including the 20-point bonus |
+| Knock out any other opponent with a bludgeon | 40 per opponent |
 | Complete the pass leading to a teammate's goal | 25 |
 | Shoot on target | 10 |
 

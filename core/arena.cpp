@@ -5,7 +5,7 @@ constexpr float dt=1.f/250, radius=.8f, catchRange=1.35f, rim=.23f;
 constexpr float gravity=3.85f, drag=.45f, pace=1.2f, spinLift=5.4f;
 constexpr float smallRadius=.46f, pickupRange=1.55f, ramRange=1.12f;
 constexpr int respawnTicks=750, armedTicks=500;
-constexpr int goalPoints=100,savePoints=80,knockoutPoints=40,assistPoints=25,targetPoints=10;
+constexpr int goalPoints=100,savePoints=80,knockoutPoints=40,carrierBonus=20,assistPoints=25,targetPoints=10;
 constexpr int stunTicks=250;
 constexpr int duration=300*250;
 Match game;
@@ -496,7 +496,8 @@ void ballStep(){
 void destroyPilot(int i,int k,Vec impact,Vec contactPoint){
   BludgeonFlight& flight=flights[k];
   Pilot& p=game.pilots[i];
-  if(game.owner==i){
+  const bool carrier=game.owner==i;
+  if(carrier){
     game.owner=-1;
     thrower=lastCarrier=-1;
     receiver=passTeam=-1;
@@ -520,7 +521,7 @@ void destroyPilot(int i,int k,Vec impact,Vec contactPoint){
   game.knockoutCount[i]=++flight.knockouts;
   PilotStats& stats=game.stats[int(game.killer[i])];
   stats.knockouts++;
-  stats.points+=knockoutPoints;
+  stats.points+=knockoutPoints+(carrier?carrierBonus:0);
   game.stun[i]=game.bump[i]=0;
   p.vel={};
   p.hold=p.charge=0;

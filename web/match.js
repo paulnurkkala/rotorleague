@@ -17,6 +17,16 @@ export const weaponCount=6, respawnTicks=750
 export const weaponOffset=k=>k===5?292:146+k*14
 export const spawnOffset=i=>306+3*i
 export const isGoalie=(s,i)=>s[324]===i||s[325]===i
+// A knockout can strip gold and redirect it on target in a single tick.
+// Compare score changes because the victim may already have dropped the ball
+// by the time a multiplayer snapshot arrives.
+export function carrierKnockout(s,prev,me){
+  const k=statsOffset(me)
+  const delta=n=>s[k+n]-prev[k+n]
+  if(delta(5)<=0)return false
+  const base=delta(1)*100+delta(3)*10+delta(4)*80+delta(5)*40+delta(6)*25
+  return delta(0)-base>=20
+}
 export function latestKnockout(s,me=0){
   let latest=-1
   for(let i=me<3?3:0,end=i+3;i<end;i++){

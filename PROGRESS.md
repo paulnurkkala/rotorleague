@@ -105,3 +105,8 @@ Todo suite project: https://todo.thob.io/#/p/rotor-league (slug `rotor-league`).
 - Added a guest solo mode on Summit with five starting levels, ten shuffled plays each, random mirroring, repeated final tier, automatic resets and same-play retry. Nineteen plays use passes and fourteen have a live bludgeon attacker. The practice HUD keeps the predicted target visible after release. Dev analytics separate drill sessions from matches.
 - All 70 tests passed including 100 mirrored open-net simulations, pass and bank checks, live catches, knockouts and retries. Made the room test clock start on a whole millisecond after reproducing float rounding at the 80 ms catch-up boundary. No production timing change.
 - Deployed goaliedrills01 to idle dev. Verified public bundles, level four, knockout, pause and recovery in Chrome. Local Chrome checked passes, retries and return to Foundry. No physical radio verification.
+
+## 2026-12-22 22:17 EST — Carrier knockout trial
+
+- A gold-carrier knockout now awards 60 instead of 40. Possession is checked before the impact dislodges gold. Normal and bludgeon-carrier knockouts stay at 40. Updated point notices, standings and changelog.
+- 71 tests passed including both teams and a piercing shot. Two local Chrome clients verified CARRIER KO +60 only appeared for the shooter. Ready to deploy with the practice movement update.

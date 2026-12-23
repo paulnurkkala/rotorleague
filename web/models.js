@@ -109,6 +109,7 @@ export function racer(parent){
     box(hub,lit,0,-.098,.206,.055,.075,.01)
     cyl(chassis,neon,x,-.118,z,.195,.11)
     cyl(chassis,black,x,-.18,z,.115,.045)
+    hub.userData.spinDirection=-i*j
     props.push(hub)
     cyl(hub,black,0,.013,0,.128,.068)
     cyl(hub,silver,0,.074,0,.078,.059,6)
@@ -116,13 +117,15 @@ export function racer(parent){
     for(let k=0;k<3;k++){
       const blade=group(hub)
       blade.rotation.y=k*Math.PI*2/3+.25*i+.5*j
+      // A +Z blade turning around +Y travels toward +X. Raise its leading edge.
+      blade.rotation.z=hub.userData.spinDirection*.28
       const shape=new T.Shape()
       shape.moveTo(-.06,0);shape.quadraticCurveTo(-.18,.55,-.04,.96)
       shape.lineTo(.078,1.03);shape.quadraticCurveTo(.165,.62,.045,.06)
       shape.closePath()
       const prop=mesh(blade,new T.ExtrudeGeometry(shape,{depth:.018,bevelEnabled:false}),black)
-      prop.rotation.order='ZXY';prop.rotation.x=Math.PI/2;prop.rotation.z=i*j*.28
-      box(blade,neon,.013,-.01,.913,.145,.025,.053).rotation.z=i*j*.28
+      prop.rotation.x=Math.PI/2
+      box(blade,neon,.013,-.01,.913,.145,.025,.053)
     }
     bake(hub)
   }

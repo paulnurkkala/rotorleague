@@ -612,7 +612,7 @@ function renderHome(t){
     (narrow?.37:-.03)*span+Math.sin(t*1.6)*.045+pose.lift*span*.17,.24*pose.pitch)
   drone.rotation.set(.30+Math.sin(t*.7)*.03+pose.pitch*.54,
     -.59+Math.sin(t*.45)*.078-pose.yaw*1.1,-.18+pose.roll*.66,'YXZ')
-  for(let i=0;i<4;i++)props[i].rotation.y=(i%3?1:-1)*(pose.spin+.22*i)
+  props.forEach((hub,i)=>{hub.rotation.y=hub.userData.spinDirection*(pose.spin+.22*i)})
   renderer.render(showroom,portrait)
 }
 function render(ms){

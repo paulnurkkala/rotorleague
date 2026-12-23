@@ -45,6 +45,8 @@ int openingPickup[6],openingCharge[6];
 int shooter,assistant;
 bool onTarget;
 Vec previous[6];
+struct Route { Vec goal,via; int check; bool turn; };
+Route routesByPilot[6];
 // Sample decisions on possession changes, never per simulation tick.
 // Keeping the seed explicit lets tests and replays reproduce a match.
 unsigned rng;
@@ -132,6 +134,7 @@ int held(int i){
   return -1;
 }
 void spawn(int i){
+  routesByPilot[i]={};
   sights[i]={};
   game.pilots[i]={game.starts[i],{}, {sign(i),0,0},0,0,0,5,0};
   previous[i]=game.starts[i];
@@ -897,6 +900,102 @@ bool clearShot(Vec from,Vec goal){
   }
   return true;
 }
+// Route against the same shapes that stop a drone, including goal boards,
+// the rim and the open floors of Foundry. Only steer, never move a pilot here.
+Vec clearance(Vec p,float r){
+  Vec velocity={};
+  bounds(p,velocity,r,0);
+  return p;
+}
+bool openLane(Vec from,Vec to,float margin=.95f){
+  // Samples are less than a metre apart, with room for a .42 m drone
+  // between them. Both endpoints have already been cleared.
+  const Vec ray=to-from;
+  const int steps=int(length(ray))+1;
+  const Vec delta=ray*(1.f/steps);
+  for(int n=1;n<steps;n++){
+    const Vec p=from+delta*float(n);
+    const Vec gap=clearance(p,margin)-p;
+    if(dot(gap,gap)>.00001f)return false;
+  }
+  return true;
+}
+// Search a 3 m grid only for blocked lanes. Skip intermediate cells by
+// steering straight to the farthest visible bend.
+namespace routes {
+constexpr int nx=40,ny=24,nz=16,layer=nx*ny,count=layer*nz;
+constexpr unsigned short solid=65535;
+static_assert(count<solid);
+unsigned short parent[count],queue[count];
+int builtMap=-1;
+Vec center(int n){
+  return {3.f*(n%nx-nx/2)+1.5f,3.f*(n/nx%ny-ny/2)+1.5f,3.f*(n/layer)+1.5f};
+}
+bool interior(int x,int y,int z){
+  return x>0&&x<nx-1&&y>0&&y<ny-1&&z>0&&z<nz-1;
+}
+void build(){
+  for(int n=0;n<count;n++){
+    // A solid border keeps all six neighbour indices in bounds.
+    parent[n]=solid;
+    if(!interior(n%nx,n/nx%ny,n/layer))continue;
+    const Vec p=center(n),gap=clearance(p,1.6f)-p;
+    if(dot(gap,gap)<.00001f)parent[n]=0;
+  }
+  builtMap=int(game.mapId);
+}
+int nearest(Vec p){
+  const int x=int(p.x/3+nx/2),y=int(p.y/3+ny/2),z=int(p.z/3);
+  int best=0;
+  float distance=1e6f;
+  for(int k=z-2;k<=z+2;k++)for(int j=y-2;j<=y+2;j++)for(int i=x-2;i<=x+2;i++){
+    if(!interior(i,j,k))continue;
+    const int n=k*layer+j*nx+i;
+    if(parent[n])continue;
+    const Vec gap=center(n)-p;
+    float d=dot(gap,gap);
+    if(d<distance&&openLane(p,center(n))){best=n;distance=d;}
+  }
+  return best;
+}
+Vec detour(Vec from,Vec to){
+  if(builtMap!=game.mapId)build();
+  const int start=nearest(from),end=nearest(to);
+  if(!start||!end)return to;
+  int tail=0;
+  parent[start]=start;
+  queue[tail++]=start;
+  const int steps[]={1,-1,nx,-nx,layer,-layer};
+  for(int head=0;head<tail&&!parent[end];head++){
+    const int at=queue[head];
+    for(int step:steps)if(!parent[at+step]){
+      parent[at+step]=at;
+      queue[tail++]=at+step;
+    }
+  }
+  int next=parent[end]?end:start;
+  while(next!=start&&!openLane(from,center(next)))next=parent[next];
+  for(int i=0;i<tail;i++)parent[queue[i]]=0;
+  return center(next);
+}
+void steer(int i,Vec& target,Vec& follow){
+  Route& route=routesByPilot[i];
+  const Vec pos=game.pilots[i].pos;
+  // Refresh at about 7 Hz, sooner for a change of assignment. The
+  // flight controller below still responds at 250 Hz.
+  if(game.tick>=route.check||length(target-route.goal)>5){
+    const Vec from=clearance(pos,1.05f),to=clearance(target,1.05f);
+    route.check=int(game.tick)+36;
+    route.goal=target;
+    // Tighten only the final approach so a ball resting at a ledge
+    // doesn't cause repeated detours. Keep wider margins on grid turns.
+    route.turn=!openLane(from,to,length(to-from)<4?.7f:.95f);
+    if(route.turn)route.via=detour(from,to);
+  }
+  if(route.turn){target=route.via;follow={};}
+  else target=clearance(target,1.05f);
+}
+}
 void ai(int i,int chaser,int mark){
   Pilot& p=game.pilots[i];
   const Plan& plan=plans[i/3];
@@ -917,6 +1016,13 @@ void ai(int i,int chaser,int mark){
   p.hold=0;
   if(game.owner==i){
     target=goal-Vec{side*8,plan.wing*4,0};
+    // Come wide on the nearer wing to open an earlier shot past the tower.
+    const bool laneOpen=clearShot(socket(p),goal);
+    if(!laneOpen&&p.pos.x*side>0&&p.pos.x*side<31&&__builtin_fabsf(p.pos.y)<13){
+      const float wing=__builtin_fabsf(p.pos.y)<2?plan.wing:(p.pos.y>0?1.f:-1.f);
+      target.x=side*31;
+      target.y=wing*14;
+    }
     Vec aim=goal-socket(p);
     float dist=length(aim);
     bool wantsPass=passTeam!=i/3;
@@ -969,7 +1075,7 @@ void ai(int i,int chaser,int mark){
     }
     p.aim=shooting?track(i,aim):unit(aim);
     p.hold=p.charge<plannedCharge||(plannedCharge&&blocked&&p.caught<1.5f)||
-      (shooting&&(p.pos.x*side<0||!clearShot(socket(p),goal)));
+      (shooting&&(p.pos.x*side<0||!laneOpen));
   }else if(opening){
     target=weapon(pickup).pos;
     follow=weapon(pickup).vel;
@@ -1058,29 +1164,7 @@ void ai(int i,int chaser,int mark){
       p.aim=unit(target-p.pos);
     }
   }
-  if(game.mapId){
-    // Steer toward the nearer shoulder before crossing a tower or scaffold.
-    // Keep the detour until the tail clears, avoiding oscillation on the face.
-    for(float sx=-1;sx<=1;sx+=2){
-      float from=p.pos.x*sx,to=target.x*sx;
-      bool outward=to>from;
-      if((outward?from<36&&to>31:from>30&&to<35)&&minf(p.pos.z,target.z)<27){
-        float route=__builtin_fabsf(p.pos.y)>2?(p.pos.y<0?-1.f:1.f):plan.wing;
-        if(__builtin_fabsf(p.pos.y)<10||route*target.y<10){
-          target.y=route*13;
-          if(route*p.pos.y<9)target.x=sx*(outward?28.f:38.f);
-          follow={};
-          break;
-        }
-      }
-      if((outward?from<14&&to>6:from>6&&to<14)&&__builtin_fabsf(p.pos.y)>12&&p.pos.z<29){
-        target.y=p.pos.y<0?-10.f:10.f;
-        if(__builtin_fabsf(p.pos.y)>13)target.x=sx*(outward?4.f:16.f);
-        follow={};
-        break;
-      }
-    }
-  }
+  routes::steer(i,target,follow);
   // Limit turns so a bot cannot instantly catch a shot from behind.
   Vec nose=game.facing[i];
   Vec tangent=p.aim-nose*dot(nose,p.aim);
@@ -1096,6 +1180,13 @@ void ai(int i,int chaser,int mark){
   const float horizontal=held(i)<0&&game.owner!=i?1.2f:1.f;
   Vec goalVel=limit((target-p.pos)*1.65f+follow,13.f*speed/(1+.32f*p.load));
   goalVel.x*=horizontal;goalVel.y*=horizontal;
+  // Shed the inward velocity after a collision, including any motion
+  // inherited from a chase target that just bounced off the same wall.
+  const Vec gap=clearance(p.pos,1.f)-p.pos;
+  if(dot(gap,gap)>.0001f){
+    const Vec away=unit(gap);
+    goalVel=goalVel+away*maxf(0,6*length(gap)-dot(goalVel,away));
+  }
   if(game.kickoffAge<180)goalVel={};
   // Bots model available thrust as an acceleration limit. Preserve
   // cruise targets, reaction time and unpowered descent.
@@ -1109,6 +1200,7 @@ void ai(int i,int chaser,int mark){
 RL Match* arena_reset(unsigned mask){return arena_reset_seeded(mask,1);}
 RL void arena_set_external(int slot,int enabled){
   if(slot<0||slot>=6)return;
+  routesByPilot[slot]={};
   if(enabled)external|=1u<<slot;
   else external&=~(1u<<slot);
 }
@@ -1140,6 +1232,7 @@ RL Match* arena_reset_teams(unsigned mask,unsigned seed,int pilotsPerTeam){
 RL const float* arena_obstacles(){buildFoundry();return &blocks[0].center.x;}
 RL int arena_obstacle_count(){return nBlocks;}
 RL void arena_set_map(int id){
+  for(auto& route:routesByPilot)route={};
   game.mapId=id==1;
   if(game.mapId)buildFoundry();
 }

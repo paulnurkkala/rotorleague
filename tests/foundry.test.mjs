@@ -3,7 +3,7 @@ import * as T from 'three'
 import {replayCamera,replayOpacity} from '../web/replay-camera.js'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {mapId,worldSize,weaponOffset} from '../web/match.js'
+import {mapId,worldSize,weaponOffset,respawn,countdown,kickoffAge} from '../web/match.js'
 import {room} from '../scripts/room.mjs'
 
 const wasm=new WebAssembly.Module(readFileSync('public/arena.wasm'))
@@ -47,6 +47,36 @@ test('Foundry has matching geometry on both halves and an open deck at goal heig
   c.arena_step()
   assert.ok(s[25]>0)
 })
+test('bots route to loose gold around buildings, goal boards and wall contacts',()=>{
+  const c=core()
+  // Reuse the same world to exercise both map changes and old route resets.
+  for(const scale of [1,1.5])for(const side of [-1,1]){
+    const slot=side===1?0:3
+    const mirror=values=>values.map((v,j)=>j%3===2?v:v*side)
+    for(const [name,map,start,ball,seconds] of [
+      ['low wing behind the pillars',1,[-11.1,-12,.43],[-11.5,-26.8,.8],4],
+      ['head-on at midfield post',1,[0,8.08,1,0,12,0],[0,14,.8],3],
+      ['from roof to lower deck',1,[10,20,29.1],[11,19,12],4],
+      ['lip of the first floor',1,[23,16.45,4.5],[12.94,13.88,11.79],4],
+      ['angled goal board',0,[49.1,9.7,15.6],[58.1,19.3,14.5],3.5],
+      ['end wall into corner',0,[59.58,19,4,9,0,0],[54,30,.8],2],
+      ['unobstructed bay',1,[2,20,15],[19,20,15],2],
+      ['tower impact',1,[30.58,0,10,16,0,0],[39,0,.8],4.5]
+    ]){
+      const s=new Float32Array(c.memory.buffer,c.arena_reset_seeded(0,2),worldSize)
+      c.arena_set_map(map)
+      c.arena_set_thrust(scale)
+      s[countdown]=0
+      s[kickoffAge]=1500
+      for(let j=0;j<6;j++)if(j!==slot)s[respawn+j]=-1
+      s.set(mirror(start),20+14*slot)
+      s.set(mirror(ball),8)
+      for(let tick=0;tick<seconds*250&&s[3]<0;tick++)c.arena_step()
+      assert.equal(s[3],slot,name+' for pilot '+slot+' at '+scale+'× thrust')
+    }
+  }
+})
+
 test('only the captain chooses the arena, locked after kickoff',()=>{
   const r=room(core())
   const join=id=>r.join({bufferedAmount:0,send(m){if(typeof m==='string')this.state=JSON.parse(m)}},id,

@@ -6,31 +6,30 @@ function noiseSource(){
   return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2147483648)-1
 }
 export function blast(rate){
-  const samples=new Float32Array(Math.ceil(rate*1.12)),noise=noiseSource()
-  let bass=0,rumble=0,air=0
-  const low=1-Math.exp(-tau*155/rate),mid=1-Math.exp(-tau*980/rate)
+  const samples=new Float32Array(Math.ceil(rate*.86)),noise=noiseSource()
+  const pole=hz=>1-Math.exp(-tau*hz/rate)
+  const low=pole(180),mid=pole(630),high=pole(2300),dc=pole(36)
+  const delay=Math.round(.094*rate)
+  let echo=0,bass=0,rumble=0,body=0,air=0,sub=0
   for(let i=0;i<samples.length;i++){
-    const t=i/rate,n=noise()
-    bass+=low*(n-bass)
+    const t=i/rate,n=noise()*Math.sqrt(rate/48000)
+    air+=high*(n-air)
+    body+=mid*(air-body)
+    bass+=low*(body-bass)
     rumble+=low*(bass-rumble)
-    air+=mid*(n-air)
-    // The sharp pressure front decays into a falling kick and a noisy tail.
-    const phase=tau*(48*t+4.2*(1-Math.exp(-32*t)))
-    const kick=(Math.sin(phase)+.34*Math.sin(phase*2.03))*Math.exp(-8*t)
-    const body=rumble*6*Math.exp(-5*t)+air*2.4*Math.exp(-12*t)
-    const crack=n*(.97*Math.exp(-90*t)+.13*Math.exp(-9*t))
-    samples[i]=(kick+body+crack)*Math.min(1,t*850)
+    sub+=dc*(rumble-sub)
+    // A single pressure wave drops from 193 Hz to 45 Hz. Its second
+    // harmonic keeps the thump audible on small speakers.
+    const phase=tau*(45*t+3.7*(1-Math.exp(-40*t)))
+    const kick=(Math.sin(phase)+.44*Math.sin(phase*2))*Math.exp(-10*t)
+    // Let the high end die almost immediately, then roll off the low roar.
+    const front=2.1*air*Math.exp(-50*t)+5.7*body*Math.exp(-7*t)
+    const tail=(rumble-sub)*16*(1-.7*Math.exp(-24*t))*Math.exp(-4.5*t)
+    // A muffled reflection off the arena gives the blast some depth.
+    if(i>=delay)echo+=mid*(.55*samples[i-delay]-echo)
+    const fade=Math.min(1,(samples.length-1-i)/(rate*.16))
+    samples[i]=.78*Math.tanh((.95*kick+front+tail+echo)*Math.min(1,t*650))*fade
   }
-  // Short, scattered metallic impacts follow the low end.
-  for(let j=0;j<15;j++){
-    const start=Math.floor(rate*(.052+.037*j+.014*noise()))
-    const pitch=1300+860*noise()
-    for(let k=0;k<rate*.125;k++){
-      const t=k/rate,a=tau*pitch*t
-      samples[start+k]+=.15*(1-j/20)*(noise()+Math.sin(a)+.4*Math.sin(2.74*a))*Math.exp(-49*t)
-    }
-  }
-  for(let i=0;i<samples.length;i++)samples[i]=.78*Math.tanh(samples[i])*Math.min(1,(samples.length-i)/(rate*.12))
   return samples
 }
 
